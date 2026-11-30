@@ -1,0 +1,14 @@
+# Deployment override: attaches langfuse-web to Caddy's network.
+# Usage: docker compose -f docker-compose.yml -f docker-compose.deploy.yml --env-file ../.env.infrastructure up -d
+# Set CADDY_NETWORK to the Docker network Caddy is attached to.
+services:
+  langfuse-web:
+    container_name: langfuse-web
+    # Not exposed on the host: only Caddy reaches it.
+    ports: !reset []
+    networks: [default, caddy]
+
+networks:
+  caddy:
+    external: true
+    name: ${CADDY_NETWORK:?set CADDY_NETWORK to the Docker network of Caddy}
