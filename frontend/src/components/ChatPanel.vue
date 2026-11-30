@@ -1,6 +1,7 @@
 <script setup>
 import { nextTick, onMounted, ref, watch } from "vue";
 
+import AuthImage from "./AuthImage.vue";
 import { api } from "../services.js";
 import { hasSpeech, Recorder } from "../speech.js";
 
@@ -121,7 +122,7 @@ async function toggleRecording() {
         {{ message.content }}
         <div v-if="message.images?.some((image) => conversation.isCurrent(image))" class="images">
           <template v-for="image in message.images" :key="`${image.kind}${image.id}`">
-            <img
+            <AuthImage
               v-if="conversation.isCurrent(image)"
               :class="`image-${image.kind}`"
               :src="conversation.imageUrl(image)"

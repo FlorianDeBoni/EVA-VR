@@ -1,6 +1,8 @@
 <script setup>
 import { computed } from "vue";
 
+import AuthImage from "./AuthImage.vue";
+
 const props = defineProps({ conversation: { type: Object, required: true } });
 
 const design = computed(() => props.conversation.spatialDesign);
@@ -43,12 +45,12 @@ function details(space) {
 
     <figure v-if="pictureUrl">
       <figcaption>Refined concept, version {{ design.latest_image_version }}</figcaption>
-      <img :src="pictureUrl" :alt="`Refined concept version ${design.latest_image_version}`" />
+      <AuthImage :src="pictureUrl" :alt="`Refined concept version ${design.latest_image_version}`" />
     </figure>
 
     <figure>
       <figcaption>Concept it starts from</figcaption>
-      <img :src="conceptUrl" alt="Validated concept" />
+      <AuthImage :src="conceptUrl" alt="Validated concept" />
     </figure>
 
     <p v-if="!design?.spaces.length" class="empty">The assistant is drafting the spaces…</p>

@@ -23,7 +23,10 @@ before(async () => {
     optimizeDeps: { noDiscovery: true, include: [] },
     logLevel: "silent",
     // The VR page reads the API url from the build settings.
-    define: { "import.meta.env.VITE_API_URL": JSON.stringify("http://api.test") },
+    define: {
+      "import.meta.env.VITE_API_URL": JSON.stringify("http://api.test"),
+      "import.meta.env.VITE_API_KEY": JSON.stringify("test-key"),
+    },
     server: { middlewareMode: true },
     appType: "custom",
   });
@@ -105,7 +108,7 @@ test("the spatial panel shows no picture until one was generated", async () => {
 test("the spatial panel starts from the validated concept image", async () => {
   const html = await render("SpatialPanel", { conversation: conversationWith({ step: 3 }) });
 
-  assert.match(html, /<img src="http:\/\/api\/s1\/validated"/);
+  assert.match(html, /<img[^>]*data-src="http:\/\/api\/s1\/validated"/);
 });
 
 test("the spatial panel says the assistant is drafting while there is no space", async () => {
@@ -230,9 +233,9 @@ test("the chat shows the images of a reply, in a column, and hides replaced refe
   // The message whose references were all replaced has no empty image block left.
   assert.equal(count(html, /<div class="images">/g), 1);
   // The image kind must not reuse the container's class: its CSS would apply to the image.
-  assert.equal(count(html, /<img class="images"/g), 0);
-  assert.equal(count(html, /<img class="image-references"/g), 2);
-  assert.equal(count(html, /<img class="image-images"/g), 1);
+  assert.equal(count(html, /<img[^>]*class="images"/g), 0);
+  assert.equal(count(html, /<img[^>]*class="image-references"/g), 2);
+  assert.equal(count(html, /<img[^>]*class="image-images"/g), 1);
 });
 
 test("the chat shows plain replies without any image block", async () => {
@@ -390,17 +393,28 @@ test("validated, the Go to VR button takes the place of the validate button", as
 
 let page = 0;
 
-/** Runs /src/vr.js against a fake page and returns what it did to it. */
-async function openVrPage(search) {
+/**
+ * Runs /src/vr.js against a fake page and returns what it did to it, plus the requests it made.
+ * `answer` is what the fake API replies to the picture request.
+ */
+async function openVrPage(search, answer = { ok: true, status: 200 }) {
   const element = (extra = {}) => ({ hidden: false, textContent: "", ...extra });
   const dom = { final: element({ hidden: true }), message: element({ hidden: false }) };
   globalThis.document = { getElementById: (id) => dom[id] };
   globalThis.window = { location: { search } };
+  const realFetch = globalThis.fetch;
+  dom.requests = [];
+  globalThis.fetch = async (url, init) => {
+    dom.requests.push({ url, init });
+    return { ...answer, blob: async () => new Blob(["png"], { type: "image/png" }) };
+  };
   try {
     await server.ssrLoadModule(`/src/vr.js?page=${page++}`);
+    await new Promise((resolve) => setTimeout(resolve, 20)); // the picture request settles
   } finally {
     delete globalThis.document;
     delete globalThis.window;
+    globalThis.fetch = realFetch;
   }
   return dom;
 }
@@ -408,20 +422,29 @@ async function openVrPage(search) {
 test("the VR page loads the final picture of the session from the API", async () => {
   const dom = await openVrPage("?session=abc-123");
 
-  assert.equal(dom.final.src, "http://api.test/concept/abc-123/final");
+  // The picture is fetched with the API key, then shown from a local object URL.
+  assert.equal(dom.requests.length, 1);
+  assert.equal(dom.requests[0].url, "http://api.test/concept/abc-123/final");
+  assert.equal(dom.requests[0].init.headers.Authorization, "Bearer test-key");
+  assert.match(dom.final.src, /^blob:/);
   dom.final.onload();
   assert.equal(dom.final.hidden, false);
   assert.equal(dom.message.hidden, true);
 });
 
 test("the VR page explains when the final picture is not available yet", async () => {
-  const dom = await openVrPage("?session=abc-123");
-
-  dom.final.onerror();
+  const dom = await openVrPage("?session=abc-123", { ok: false, status: 404 });
 
   assert.equal(dom.final.hidden, true);
   assert.equal(dom.message.hidden, false);
   assert.match(dom.message.textContent, /not available yet/);
+});
+
+test("the VR page says so when the API key is refused", async () => {
+  const dom = await openVrPage("?session=abc-123", { ok: false, status: 401 });
+
+  assert.equal(dom.final.hidden, true);
+  assert.match(dom.message.textContent, /API key/);
 });
 
 test("the VR page asks for a session when the url has none", async () => {

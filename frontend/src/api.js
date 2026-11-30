@@ -10,14 +10,21 @@ export class ApiError extends Error {
 const detailOf = (body) =>
   typeof body?.detail === "string" ? body.detail : JSON.stringify(body?.detail ?? body);
 
-/** Thin client for the backend routes. `fetchImpl` can be replaced in tests. */
-export function createApi(baseUrl, fetchImpl = (...args) => fetch(...args)) {
+/**
+ * Thin client for the backend routes. Every call except the health probe carries
+ * `Authorization: Bearer <apiKey>`. `fetchImpl` can be replaced in tests.
+ */
+export function createApi(baseUrl, fetchImpl = (...args) => fetch(...args), apiKey = "") {
   const url = (path) => `${baseUrl.replace(/\/$/, "")}${path}`;
+  const withKey = (init = {}) => ({
+    ...init,
+    headers: { ...init.headers, ...(apiKey && { Authorization: `Bearer ${apiKey}` }) },
+  });
 
   async function call(path, init) {
     let response;
     try {
-      response = await fetchImpl(url(path), init);
+      response = await fetchImpl(url(path), withKey(init));
     } catch {
       throw new ApiError(0, `Cannot reach the API at ${baseUrl}`);
     }
@@ -36,7 +43,22 @@ export function createApi(baseUrl, fetchImpl = (...args) => fetch(...args)) {
       }
     },
 
-    /** URL of a concept image, for <img>: kind is "references", "images" or "validated". */
+    /**
+     * An image of the API as an object URL usable in <img src>: a plain <img> cannot send the
+     * API key, so the bytes are fetched with it. Release the URL with URL.revokeObjectURL.
+     */
+    async fetchImage(imageUrl) {
+      let response;
+      try {
+        response = await fetchImpl(imageUrl, withKey());
+      } catch {
+        throw new ApiError(0, `Cannot reach the API at ${baseUrl}`);
+      }
+      if (!response.ok) throw new ApiError(response.status, `Image not available (${response.status})`);
+      return URL.createObjectURL(await response.blob());
+    },
+
+    /** URL of a concept image: kind is "references", "images" or "validated". Show it with fetchImage. */
     conceptImageUrl(sessionId, kind, id) {
       return url(`/concept/${sessionId}/${kind}${id === undefined ? "" : `/${id}`}`);
     },

@@ -1,6 +1,8 @@
 <script setup>
 import { computed } from "vue";
 
+import AuthImage from "./AuthImage.vue";
+
 const props = defineProps({ conversation: { type: Object, required: true } });
 
 const concept = computed(() => props.conversation.concept);
@@ -27,7 +29,7 @@ const latestUrl = computed(() =>
     <div v-if="concept?.reference_count" class="references">
       <figure v-for="n in concept.reference_count" :key="n">
         <figcaption>Reference {{ n }}</figcaption>
-        <img :src="referenceUrl(n)" :alt="`Reference ${n}`" />
+        <AuthImage :src="referenceUrl(n)" :alt="`Reference ${n}`" />
       </figure>
     </div>
 
@@ -38,7 +40,7 @@ const latestUrl = computed(() =>
           {{ concept.is_validated ? "validated" : "draft" }}
         </span>
       </figcaption>
-      <img :src="latestUrl" :alt="`Concept version ${concept.latest_version}`" />
+      <AuthImage :src="latestUrl" :alt="`Concept version ${concept.latest_version}`" />
     </figure>
   </aside>
 </template>

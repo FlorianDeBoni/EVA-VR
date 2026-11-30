@@ -7,7 +7,7 @@ vars:
   # Langfuse behind Caddy: adds the override that attaches langfuse-web to the Caddy network.
   LANGFUSE_DEPLOY_COMPOSE: CADDY_NETWORK=${CADDY_NETWORK:-caddy} docker compose --env-file .env.infrastructure -f langfuse/docker-compose.yml -f langfuse/docker-compose.deploy.yml
   DATABASE_COMPOSE: docker compose --env-file .env.infrastructure -f database/docker-compose.yml
-  BACKEND_COMPOSE: docker compose --env-file ../backend/.env.backend -f backend/docker-compose.yml
+  BACKEND_COMPOSE: docker compose --env-file ../backend/.env.backend --env-file .env.infrastructure -f backend/docker-compose.yml
   # Backend + frontend behind Caddy (/eva-vr). CADDY_NETWORK defaults to "caddy".
   DEPLOY_COMPOSE: CADDY_NETWORK=${CADDY_NETWORK:-caddy} docker compose --env-file ../backend/.env.backend -f docker-compose.deploy.yml
 
@@ -29,6 +29,13 @@ tasks:
     cmds:
       - >-
         {{.DEPLOY_COMPOSE}} run --rm --no-deps
+        -v ./langfuse/prompts:/seed/prompts:ro
+        backend python -m backend.scripts.seed_prompts /seed/prompts
+  seed:prompts:local:
+    desc: "Same as seed:prompts, for `task local:start` (runs in the local backend image, against the local Langfuse on its host port)"
+    cmds:
+      - >-
+        {{.BACKEND_COMPOSE}} run --rm --no-deps
         -v ./langfuse/prompts:/seed/prompts:ro
         backend python -m backend.scripts.seed_prompts /seed/prompts
   dev:langfuse:

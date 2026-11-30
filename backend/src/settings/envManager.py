@@ -6,6 +6,7 @@ class EnvKeyName(StrEnum):
     """Enum for environment variable keys."""
 
     KEY_API_PORT = "API_PORT"
+    KEY_API_KEY = "API_KEY"
     KEY_OPENAI_API_KEY = "OPENAI_API_KEY"
     KEY_OPENAI_IMAGE_MODEL = "OPENAI_IMAGE_MODEL"
     KEY_GPT_COMPLETION_MODEL = "GPT_COMPLETION_MODEL"

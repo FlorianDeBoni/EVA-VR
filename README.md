@@ -290,6 +290,14 @@ A Vue app (`frontend/`) that calls the API straight from the browser.
 
 ## API
 
+Every route except `/health/*` needs the API key: `Authorization: Bearer <API_KEY>` (`401` otherwise).
+The key is `API_KEY` in `backend/.env.backend`; the frontend sends the same value, set as
+`VITE_API_KEY` in `frontend/.env.frontend`. The backend refuses to start without it. Generate one with
+`python -c "import secrets; print(secrets.token_urlsafe(32))"`. Because the frontend runs in the
+browser, the key is part of its JavaScript bundle: it keeps out other clients, not someone who can open
+the app. Pictures are fetched with the key and shown from local object URLs (a plain `<img>` cannot
+send a header).
+
 | Route | Purpose |
 |-------|---------|
 | `POST /chat` | Run one turn. Body: `session_id` (optional, created if missing) and `messages` (whole history, oldest first, ends with a user message; empty for the welcome). Answer: `session_id`, `step`, `reply`, `information`, `concept`, `spatial_design`, `detailed_design`. |
@@ -320,7 +328,7 @@ the assistant drafts it; the picture is `GET /concept/{session_id}/images/{lates
 | `detailed_design_drafts` | the working detailed design of the session, one row, replaced on every change |
 
 Init scripts are in `infrastructure/database/init/`. Docker only runs them when the database volume is
-first created, so `task dev:database` (run by `task start` and `task restart`) also applies them all to
+first created, so `task dev:database` (run by `task local:start` and `task deploy:start`) also applies them all to
 the running database with `task migrate:database`. The scripts are written to be safe to run again
 (`IF NOT EXISTS`, `CREATE OR REPLACE`), so a new script reaches an existing database without losing data.
 Add new schema changes as a new numbered script written the same way.
@@ -331,18 +339,19 @@ Requirements: Docker, [Task](https://taskfile.dev), [uv](https://docs.astral.sh/
 OpenAI API key.
 
 ```bash
-cp backend/.env.backend.template backend/.env.backend                          # add OPENAI_API_KEY
+cp backend/.env.backend.template backend/.env.backend                          # add OPENAI_API_KEY, API_KEY
 cp infrastructure/.env.infrastructure.template infrastructure/.env.infrastructure
-cp frontend/.env.frontend.template frontend/.env.frontend
+cp frontend/.env.frontend.template frontend/.env.frontend                      # VITE_API_KEY = API_KEY
 uv sync
 
-task start      # Langfuse, database, seed the prompts, backend, then the frontend
+task local:start      # Langfuse, database, seed the prompts, backend, then the frontend
 ```
 
 | Task | What it does |
 |------|--------------|
-| `task start` | Starts everything in order. The frontend stays in the foreground: Ctrl+C stops only the frontend. |
-| `task restart` | Stops everything (data kept), then starts it all again. Prompts are re-seeded. |
+| `task local:start` | **Local mode.** Starts everything in order: Langfuse, database, prompts, backend (Docker), frontend. The frontend stays in the foreground: Ctrl+C stops only the frontend. Open <http://localhost:5555>. |
+| `task deploy:start` | **Deploy mode** (a server with Caddy). Same services, but backend and frontend run in Docker on the `caddy` Docker network, with no port published: the app is served at `/eva-vr/`. Fails where that network does not exist. |
+| `task local:restart`, `task deploy:restart` | Stops everything (data kept), then starts that mode again. Prompts are re-seeded. |
 | `task migrate:database` | Applies the database init scripts to the running database (also done by `start` and `restart`). |
 | `task seed:prompts` | Publishes `infrastructure/langfuse/prompts/*.md` to Langfuse. Run it after editing a prompt file. |
 | `task docker:stop` | Stops the frontend dev server and the Docker services, keeping data. |

@@ -2,11 +2,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.api.router import api_router
+from backend.api.security import load_api_key
 from backend.src.settings.envManager import EnvKeyName, EnvManager
 
 
 def create_app() -> FastAPI:
     """Build the FastAPI application."""
+    load_api_key()  # fail at startup, not on the first request, when the key is missing
     app = FastAPI(title="EVA-VR API", version="0.1.0")
 
     # The frontend calls the API straight from the browser, from another origin.
@@ -15,7 +17,7 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=[o.strip() for o in origins.split(",") if o.strip()],
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type", "Authorization"],
     )
 
     app.include_router(api_router)

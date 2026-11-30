@@ -110,3 +110,54 @@ test("validateDetailedDesign explains why the server refused", async () => {
     (error) => error.status === 409 && /no piece of furniture/.test(error.message),
   );
 });
+
+test("every call sends the API key as a bearer token, health excepted", async () => {
+  const seen = [];
+  const api = createApi("http://api", async (url, init) => (seen.push([url, init?.headers]), json(200, {})), "k3y");
+
+  await api.chat("s", []);
+  await api.transcribe(new Blob(["x"]), "a.webm");
+  await api.validateDetailedDesign("s");
+
+  assert.equal(seen.length, 3);
+  for (const [, headers] of seen) assert.equal(headers.Authorization, "Bearer k3y");
+  assert.equal(seen[0][1]["Content-Type"], "application/json"); // other headers are kept
+});
+
+test("no Authorization header when no key is configured", async () => {
+  let headers;
+  const api = createApi("http://api", async (url, init) => ((headers = init.headers), json(200, {})));
+
+  await api.chat("s", []);
+
+  assert.equal("Authorization" in headers, false);
+});
+
+test("fetchImage fetches with the key and returns an object URL", async () => {
+  let call;
+  const api = createApi(
+    "http://api",
+    async (url, init) => {
+      call = { url, init };
+      return { ok: true, status: 200, blob: async () => new Blob(["png"], { type: "image/png" }) };
+    },
+    "k3y",
+  );
+
+  const objectUrl = await api.fetchImage("http://api/concept/s/final");
+
+  assert.equal(call.url, "http://api/concept/s/final");
+  assert.equal(call.init.headers.Authorization, "Bearer k3y");
+  assert.match(objectUrl, /^blob:/);
+  URL.revokeObjectURL(objectUrl);
+});
+
+test("fetchImage reports a refused or missing picture with its status", async () => {
+  const api = createApi("http://api", async () => ({ ok: false, status: 401 }));
+  await assert.rejects(api.fetchImage("http://api/x"), (e) => e instanceof ApiError && e.status === 401);
+
+  const down = createApi("http://api", async () => {
+    throw new TypeError("fetch failed");
+  });
+  await assert.rejects(down.fetchImage("http://api/x"), (e) => e.status === 0);
+});
