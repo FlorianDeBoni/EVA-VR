@@ -4,6 +4,8 @@ version: "3"
 # `dotenv` is not supported in included Taskfiles: variables are passed with --env-file.
 vars:
   LANGFUSE_COMPOSE: docker compose --env-file .env.infrastructure -f langfuse/docker-compose.yml
+  # Langfuse behind Caddy: adds the override that attaches langfuse-web to the Caddy network.
+  LANGFUSE_DEPLOY_COMPOSE: CADDY_NETWORK=${CADDY_NETWORK:-caddy} docker compose --env-file .env.infrastructure -f langfuse/docker-compose.yml -f langfuse/docker-compose.deploy.yml
   DATABASE_COMPOSE: docker compose --env-file .env.infrastructure -f database/docker-compose.yml
   BACKEND_COMPOSE: docker compose --env-file ../backend/.env.backend -f backend/docker-compose.yml
   # Backend + frontend behind Caddy (/eva-vr). CADDY_NETWORK defaults to "caddy".
@@ -29,6 +31,10 @@ tasks:
     desc: Start the local Langfuse service (UI at LANGFUSE_URL, see .env.infrastructure)
     cmds:
       - "{{.LANGFUSE_COMPOSE}} up -d"
+  dev:langfuse:deploy:
+    desc: Start Langfuse on the Caddy network (langfuse-web:3000, no host port); LANGFUSE_URL is the public URL
+    cmds:
+      - "{{.LANGFUSE_DEPLOY_COMPOSE}} up -d"
   dev:database:
     desc: Start the application Postgres database (detached, port APP_DB_PORT), wait until it is ready, apply the migrations
     cmds:
@@ -43,16 +49,14 @@ tasks:
           echo "applied $file"
         done
   wait:langfuse:
-    desc: Wait until the Langfuse web service answers (up to 3 minutes)
+    desc: Wait until the Langfuse web service answers (up to 3 minutes). Checked from inside the container, so it does not depend on Caddy/DNS.
     cmds:
       - |
-        url=$(grep -E '^LANGFUSE_URL=' .env.infrastructure | cut -d= -f2-)
-        url=${url:-http://localhost:3000}
         for _ in $(seq 1 90); do
-          curl -fsS "$url/api/public/health" >/dev/null 2>&1 && exit 0
+          {{.LANGFUSE_COMPOSE}} exec -T langfuse-web sh -c 'wget -q -O /dev/null "http://$(hostname):3000/api/public/health"' >/dev/null 2>&1 && exit 0
           sleep 2
         done
-        echo "Langfuse did not become ready at $url" >&2
+        echo "Langfuse did not become ready" >&2
         exit 1
   stop:frontend:
     desc: Stop the frontend dev server of this project, if one is running (frees FRONTEND_PORT)

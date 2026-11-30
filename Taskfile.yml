@@ -15,7 +15,7 @@ tasks:
     desc: Start everything - Langfuse, database, seed the prompts, then backend and frontend in Docker behind Caddy (/eva-vr)
     cmds:
       - task: stop:frontend # a frontend left from a previous run would hold its port
-      - task: dev:langfuse
+      - task: dev:langfuse:deploy
       - task: dev:database
       - task: wait:langfuse
       - task: seed:prompts
