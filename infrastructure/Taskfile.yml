@@ -20,6 +20,10 @@ tasks:
     desc: Build and start the backend (eva-vr-backend:3020) and the frontend (eva-vr-frontend:80) in Docker, on the Caddy network
     cmds:
       - "{{.DEPLOY_COMPOSE}} up --build -d"
+  build:deploy:
+    desc: Build the backend and frontend images (no start). Lets the build overlap with Langfuse booting
+    cmds:
+      - "{{.DEPLOY_COMPOSE}} build"
   seed:prompts:
     desc: Publish the prompts of langfuse/prompts/*.md to Langfuse as "production" (needs Langfuse; runs on the Caddy network, so LANGFUSE_HOST can be http://langfuse-web:3000)
     cmds:
@@ -49,14 +53,22 @@ tasks:
           echo "applied $file"
         done
   wait:langfuse:
-    desc: Wait until the Langfuse web service answers (up to 3 minutes). Checked from inside the container, so it does not depend on Caddy/DNS.
+    desc: Wait until the Langfuse web service answers (up to 3 minutes), printing progress and the last error. Checked from inside the container, so it does not depend on Caddy/DNS.
     cmds:
       - |
-        for _ in $(seq 1 90); do
-          {{.LANGFUSE_COMPOSE}} exec -T langfuse-web sh -c 'wget -q -O /dev/null "http://$(hostname):3000/api/public/health"' >/dev/null 2>&1 && exit 0
+        last=""
+        for i in $(seq 1 90); do
+          if last=$({{.LANGFUSE_COMPOSE}} exec -T langfuse-web sh -c 'wget -q -O /dev/null "http://$(hostname):3000/api/public/health"' 2>&1); then
+            echo "Langfuse is ready"; exit 0
+          fi
+          if [ $((i % 10)) -eq 0 ]; then
+            echo "Still waiting for Langfuse ($((i * 2))s): ${last:-no output}" >&2
+            {{.LANGFUSE_COMPOSE}} ps --format '{{`{{.Service}}: {{.State}} {{.Health}}`}}' >&2 || true
+          fi
           sleep 2
         done
-        echo "Langfuse did not become ready" >&2
+        echo "Langfuse did not become ready. Last error: ${last:-none}" >&2
+        {{.LANGFUSE_COMPOSE}} logs --tail=40 langfuse-web >&2 || true
         exit 1
   stop:frontend:
     desc: Stop the frontend dev server of this project, if one is running (frees FRONTEND_PORT)

@@ -16,10 +16,15 @@ tasks:
     cmds:
       - task: stop:frontend # a frontend left from a previous run would hold its port
       - task: dev:langfuse:deploy
-      - task: dev:database
-      - task: wait:langfuse
+      - task: start:prepare
       - task: seed:prompts
       - task: dev:deploy
+  start:prepare:
+    desc: Run in parallel what does not depend on each other - database + migrations, Langfuse readiness, and the Docker image builds
+    deps:
+      - dev:database
+      - wait:langfuse
+      - build:deploy
   restart:
     desc: Stop everything (data kept), then start it all again. Prompts are re-seeded.
     cmds:
