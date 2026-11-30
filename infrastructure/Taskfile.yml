@@ -21,10 +21,10 @@ tasks:
     cmds:
       - "{{.DEPLOY_COMPOSE}} up --build -d"
   seed:prompts:
-    desc: Publish the prompts of langfuse/prompts/*.md to Langfuse as "production" (needs dev:langfuse)
+    desc: Publish the prompts of langfuse/prompts/*.md to Langfuse as "production" (needs Langfuse; runs on the Caddy network, so LANGFUSE_HOST can be http://langfuse-web:3000)
     cmds:
       - >-
-        {{.BACKEND_COMPOSE}} run --rm
+        {{.DEPLOY_COMPOSE}} run --rm --no-deps
         -v ./langfuse/prompts:/seed/prompts:ro
         backend python -m backend.scripts.seed_prompts /seed/prompts
   dev:langfuse:
