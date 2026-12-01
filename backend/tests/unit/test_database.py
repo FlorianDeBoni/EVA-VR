@@ -99,7 +99,11 @@ def test_pool_opens_lazily_once_with_dict_rows(monkeypatch):
             self.closed = False
             created.append(self)
 
-        def open(self, wait):
+        @staticmethod
+        def check_connection(conn):
+            pass
+
+        def open(self, wait, timeout=None):
             self.opened = wait
 
         def close(self):
