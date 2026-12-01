@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, onMounted, ref, watch } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import AuthImage from "./AuthImage.vue";
 import { api } from "../services.js";
@@ -20,6 +20,10 @@ const speechLimits = {
   minLevel: Number(import.meta.env.VITE_STT_MIN_LEVEL),
 };
 
+const speakingIndex = ref(null); // message being read aloud (or fetched), if any
+let audio = null;
+let readToken = 0; // invalidates a read still waiting for its audio
+
 const busy = () => pendingText.value !== null || starting.value;
 
 // An empty query makes the assistant open the conversation with a welcome message.
@@ -35,10 +39,42 @@ async function welcome() {
   }
 }
 
+function stopReading() {
+  readToken++;
+  speakingIndex.value = null;
+  if (audio) {
+    audio.pause();
+    URL.revokeObjectURL(audio.src);
+    audio = null;
+  }
+}
+
+// Text to speech: click again to stop.
+async function toggleReading(index) {
+  if (speakingIndex.value === index) return stopReading();
+  stopReading();
+  const token = readToken;
+  speakingIndex.value = index;
+  try {
+    const blob = await api.synthesize(props.conversation.messages[index].content);
+    if (token !== readToken) return;
+    audio = new Audio(URL.createObjectURL(blob));
+    audio.onended = stopReading;
+    await audio.play();
+  } catch (error) {
+    if (token !== readToken) return;
+    stopReading();
+    errors.value = [`Read aloud failed: ${error.message}`];
+  }
+}
+
+onBeforeUnmount(stopReading);
+
 // A new conversation starts from a clean panel, with a new welcome message.
 watch(
   () => props.conversation.sessionId,
   () => {
+    stopReading();
     input.value = "";
     pendingText.value = null;
     errors.value = [];
@@ -120,6 +156,17 @@ async function toggleRecording() {
       </p>
       <div v-for="(message, i) in conversation.messages" :key="i" class="message" :class="message.role">
         {{ message.content }}
+        <button
+          v-if="message.role === 'assistant'"
+          type="button"
+          class="read"
+          :class="{ active: speakingIndex === i }"
+          :title="speakingIndex === i ? 'Stop reading' : 'Read aloud'"
+          :aria-label="speakingIndex === i ? 'Stop reading' : 'Read aloud'"
+          @click="toggleReading(i)"
+        >
+          {{ speakingIndex === i ? "⏹" : "🔊" }}
+        </button>
         <div v-if="message.images?.some((image) => conversation.isCurrent(image))" class="images">
           <template v-for="image in message.images" :key="`${image.kind}${image.id}`">
             <AuthImage

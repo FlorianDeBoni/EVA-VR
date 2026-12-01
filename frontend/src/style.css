@@ -54,6 +54,8 @@ main { flex: 1; min-height: 0; display: flex; gap: 12px; position: relative; }
   flex: 1; resize: none; background: rgba(0, 0, 0, 0.3); color: var(--text);
   border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font: inherit;
 }
+.message .read { display: block; margin-top: 6px; padding: 2px 8px; font-size: 0.85rem; background: transparent; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+.message .read.active { border-color: var(--ko); animation: pulse 1s infinite; }
 .mic.recording { border-color: var(--ko); animation: pulse 1s infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 10px var(--ko); } }
 

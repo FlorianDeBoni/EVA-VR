@@ -85,6 +85,25 @@ export function createApi(baseUrl, fetchImpl = (...args) => fetch(...args), apiK
       });
     },
 
+    /** POST /speech/synthesize -> the spoken text as an audio Blob (the API's default voice). */
+    async synthesize(text) {
+      let response;
+      try {
+        response = await fetchImpl(
+          url("/speech/synthesize"),
+          withKey({
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text }),
+          }),
+        );
+      } catch {
+        throw new ApiError(0, `Cannot reach the API at ${baseUrl}`);
+      }
+      if (!response.ok) throw new ApiError(response.status, detailOf(await response.json().catch(() => null)));
+      return response.blob();
+    },
+
     /** POST /speech/transcribe -> the transcript text */
     async transcribe(blob, filename) {
       const form = new FormData();
