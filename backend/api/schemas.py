@@ -25,6 +25,19 @@ class TranscriptionResponse(BaseModel):
     text: str
 
 
+class SpeechRequest(BaseModel):
+    """Text to read aloud, with optional voice settings (defaults come from .env.backend)."""
+
+    text: str = Field(min_length=1, description="Text to synthesize")
+    voice: str | None = Field(default=None, description="OpenAI voice, e.g. 'alloy'")
+    format: str | None = Field(
+        default=None, description="mp3, opus, aac, flac, wav or pcm. Default: TTS_FORMAT"
+    )
+    instructions: str | None = Field(
+        default=None, description="Optional tone/style hint (gpt-4o-mini-tts only)"
+    )
+
+
 class ChatMessage(BaseModel):
     """One message of the conversation, as sent by the client."""
 

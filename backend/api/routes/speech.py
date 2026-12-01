@@ -1,10 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
 from openai import APIError
 
-from backend.api.schemas import TranscriptionResponse
+from backend.api.schemas import SpeechRequest, TranscriptionResponse
+from backend.services.errors import TextToSpeechError
 from backend.services.speechToTextService import SpeechToTextError, get_speech_to_text_service
+from backend.services.textToSpeechService import get_text_to_speech_service
 
 router = APIRouter(prefix="/speech", tags=["speech"])
 
@@ -32,3 +34,25 @@ def transcribe(
     except APIError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return TranscriptionResponse(text=text)
+
+
+@router.post(
+    "/synthesize",
+    summary="Turn text into speech (OpenAI proxy)",
+    response_class=Response,
+    responses={200: {"content": {"audio/*": {}}, "description": "The audio file"}},
+)
+def synthesize(body: SpeechRequest) -> Response:
+    """Forward the text to OpenAI text-to-speech and return the audio bytes."""
+    try:
+        audio, content_type = get_text_to_speech_service().synthesize(
+            body.text,
+            voice=body.voice,
+            audio_format=body.format,
+            instructions=body.instructions,
+        )
+    except TextToSpeechError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except APIError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return Response(content=audio, media_type=content_type)

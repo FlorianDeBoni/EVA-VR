@@ -58,7 +58,7 @@ tasks:
       - npm install
       - npm run dev
   test:
-    desc: Run the test suite with a coverage report
+    desc: Run the backend and frontend tests with coverage, then print both summaries side by side
     cmds:
       - >-
         uv run pytest
@@ -66,3 +66,11 @@ tasks:
         --cov-report=term-missing
         --cov-report=html:htmlcov
         --cov-report=xml:coverage.xml
+      - >-
+        cd frontend && node --test
+        --experimental-test-coverage
+        --test-coverage-include="src/**"
+        --test-reporter=spec --test-reporter-destination=stdout
+        --test-reporter=lcov --test-reporter-destination=coverage/lcov.info
+        "tests/**/*.test.js"
+      - node scripts/coverage-summary.mjs
