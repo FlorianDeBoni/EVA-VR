@@ -308,6 +308,7 @@ send a header).
 | `POST /detailed-design/{session_id}/validate` | Accepts a picture of step 4 as the final design without the chat (body `{version}`, default the latest). Same rules as the assistant's tool; `409` with the reason when it cannot be validated yet. Returns the validated `detailed_design`. |
 | `GET /concept/{session_id}/final` | The final picture validated in step 4, shown by the VR page (404 until validated). |
 | `POST /speech/transcribe` | Speech to text (OpenAI proxy). |
+| `POST /speech/synthesize` | Text to speech (OpenAI proxy): JSON `{text, voice?, format?, instructions?}`, returns the audio. |
 | `GET /health/live`, `/health/ready` | Probes. |
 
 `concept` is `{ reference_count, latest_version, is_validated, references_revision }`: enough for a
@@ -356,7 +357,7 @@ task local:start      # Langfuse, database, seed the prompts, backend, then the 
 | `task seed:prompts` | Publishes `infrastructure/langfuse/prompts/*.md` to Langfuse. Run it after editing a prompt file. |
 | `task docker:stop` | Stops the frontend dev server and the Docker services, keeping data. |
 | `task docker:delete` | Same, then deletes the containers and volumes: data is lost and every port is freed. |
-| `task test` | Backend tests with a coverage report. Frontend: `npm test` in `frontend/`. |
+| `task test` | Backend and frontend tests with coverage, ending with a side-by-side coverage summary. |
 
 Services: frontend <http://localhost:5173>, API <http://localhost:8888>, Langfuse
 <http://localhost:3000>, Postgres `localhost:5432`.
@@ -372,7 +373,7 @@ git-ignored). The ones worth knowing: `OPENAI_CHAT_MODEL` (the assistants, must 
 ```
 backend/
   api/                 FastAPI routes and schemas
-  services/            chat, database, concept design, prompts, speech to text
+  services/            chat, database, concept design, prompts, speech to text, text to speech
   infra/               OpenAI, Postgres and Langfuse clients
   src/graph/
     graph.py           main graph: router and step chaining

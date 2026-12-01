@@ -73,6 +73,26 @@ test("transcribe uploads the audio as multipart and returns the text", async () 
   assert.equal(init.body.get("file").name, "recording.webm");
 });
 
+test("synthesize posts the text and returns the audio blob", async () => {
+  let call;
+  const api = createApi("http://api", async (url, init) => {
+    call = { url, init };
+    return new Response(new Blob(["AUDIO"], { type: "audio/mpeg" }), { status: 200 });
+  });
+
+  const blob = await api.synthesize("Hello");
+
+  assert.equal(call.url, "http://api/speech/synthesize");
+  assert.deepEqual(JSON.parse(call.init.body), { text: "Hello" });
+  assert.equal(await blob.text(), "AUDIO");
+});
+
+test("synthesize throws an ApiError with the API's detail", async () => {
+  const api = createApi("http://api", async () => json(422, { detail: "text is empty" }));
+
+  await assert.rejects(api.synthesize("x"), (error) => error.status === 422 && error.message === "text is empty");
+});
+
 test("conceptImageUrl builds the URL of each kind of concept image", () => {
   const api = createApi("http://api.test/");
 
