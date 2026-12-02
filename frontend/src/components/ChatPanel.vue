@@ -15,6 +15,7 @@ const recording = ref(false);
 const transcribing = ref(false);
 const messagesEl = ref(null);
 const recorder = new Recorder();
+const streamTranscript = import.meta.env.VITE_STREAM_STT === "true"; // words appear while recognized
 const speechLimits = {
   minMs: Number(import.meta.env.VITE_STT_MIN_MS),
   minLevel: Number(import.meta.env.VITE_STT_MIN_LEVEL),
@@ -154,12 +155,22 @@ async function toggleRecording() {
       errors.value = ["No speech detected, nothing was sent. Check your microphone and speak a bit longer."];
       return;
     }
-    const text = (await api.transcribe(blob, filename)).trim();
+    const before = input.value.trim();
+    const join = (text) => [before, text.trim()].filter(Boolean).join(" ");
+    let text;
+    if (streamTranscript) {
+      let partial = "";
+      text = await api.transcribeStream(blob, filename, (delta) => (input.value = join((partial += delta))));
+    } else {
+      text = await api.transcribe(blob, filename);
+    }
+    text = text.trim();
     if (!text) {
+      input.value = before;
       errors.value = ["No words were recognized. Try again."];
       return;
     }
-    input.value = [input.value.trim(), text].filter(Boolean).join(" ");
+    input.value = join(text);
   } catch (error) {
     errors.value = [`Speech to text failed: ${error.message}`];
   } finally {

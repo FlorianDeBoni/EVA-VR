@@ -10,6 +10,8 @@ export class ApiError extends Error {
 const detailOf = (body) =>
   typeof body?.detail === "string" ? body.detail : JSON.stringify(body?.detail ?? body);
 
+import { readEvents } from "./sse.js";
+
 /** The chunks of a fetch body (a ReadableStream), as an async iterable. */
 export async function* readChunks(body) {
   const reader = body.getReader();
@@ -141,6 +143,31 @@ export function createApi(baseUrl, fetchImpl = (...args) => fetch(...args), apiK
       }
       if (!response.ok) throw new ApiError(response.status, detailOf(await response.json().catch(() => null)));
       return { chunks: readChunks(response.body), contentType: response.headers.get("Content-Type") };
+    },
+
+    /**
+     * POST /speech/transcribe with `stream=true` -> the transcript text. `onDelta(text)` is called
+     * with each piece of text as it is recognized. The API only streams with a gpt-4o-*-transcribe
+     * model, otherwise this throws an ApiError.
+     */
+    async transcribeStream(blob, filename, onDelta) {
+      const form = new FormData();
+      form.append("file", blob, filename);
+      form.append("stream", "true");
+      let response;
+      try {
+        response = await fetchImpl(url("/speech/transcribe"), withKey({ method: "POST", body: form }));
+      } catch {
+        throw new ApiError(0, `Cannot reach the API at ${baseUrl}`);
+      }
+      if (!response.ok) throw new ApiError(response.status, detailOf(await response.json().catch(() => null)));
+
+      let text = "";
+      for await (const event of readEvents(readChunks(response.body))) {
+        if (event.type === "transcript.text.delta") onDelta?.(event.delta);
+        else if (event.type === "transcript.text.done") text = event.text;
+      }
+      return text;
     },
 
     /** POST /speech/transcribe -> the transcript text */
