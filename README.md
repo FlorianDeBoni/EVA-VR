@@ -300,7 +300,7 @@ send a header).
 
 | Route | Purpose |
 |-------|---------|
-| `POST /chat` | Run one turn. Body: `session_id` (optional, created if missing) and `messages` (whole history, oldest first, ends with a user message; empty for the welcome). Answer: `session_id`, `step`, `reply`, `information`, `concept`, `spatial_design`, `detailed_design`. |
+| `POST /chat` | Run one turn. Body: `session_id` (optional, created if missing) and `messages` (whole history, oldest first, ends with a user message; empty for the welcome). Answer: `session_id`, `step`, `reply`, `information`, `concept`, `spatial_design`, `detailed_design`. With `stream: true` the answer is server-sent events: `token` events while the agent writes, then a `done` event holding the usual answer (an `error` event if the turn fails midway). |
 | `GET /concept/{session_id}/references/{1..3}` | A reference image (bytes). |
 | `GET /concept/{session_id}/images/{version}` | A generated concept image (bytes, never changes). |
 | `GET /concept/{session_id}/validated` | The concept validated in step 2 (404 until validated). |

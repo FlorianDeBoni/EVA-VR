@@ -63,6 +63,15 @@ class ChatRequest(BaseModel):
         )
     )
 
+    stream: bool = Field(
+        default=False,
+        description=(
+            "Answer with server-sent events: `token` events with the reply as it is written, "
+            "then one `done` event holding the usual ChatResponse. An `error` event ends the "
+            "stream if the turn fails after it started."
+        ),
+    )
+
     @model_validator(mode="after")
     def _ends_with_a_user_message(self) -> ChatRequest:
         if self.messages and self.messages[-1].role != "user":

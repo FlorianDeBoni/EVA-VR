@@ -1,7 +1,9 @@
+from collections.abc import Iterator
 from functools import lru_cache
+from typing import Any
 from uuid import UUID
 
-from langchain_core.messages import AnyMessage
+from langchain_core.messages import AIMessageChunk, AnyMessage
 from langgraph.graph.state import CompiledStateGraph
 
 from backend.services.conceptDesignService import ConceptDesignService, get_concept_design_service
@@ -89,6 +91,16 @@ class ChatService:
         self.logger.info("Created session %s", created)
         return created
 
+    def _initial_state(self, session_id: UUID, messages: list[AnyMessage]) -> GraphState:
+        return {
+            "messages": messages,
+            "session_id": session_id,
+            "information": self.database_service.get_information(session_id),
+            "concept_design": self.concept_service.get_concept_design(session_id),
+            "spatial_design": self.spatial_service.get_spatial_design(session_id),
+            "detailed_design": self.detailed_service.get_detailed_design(session_id),
+        }
+
     def chat(self, session_id: UUID, messages: list[AnyMessage]) -> GraphState:
         """Run one turn of the conversation of a session.
 
@@ -104,16 +116,37 @@ class ChatService:
         Raises:
             SessionNotFoundError: If no session has this id.
         """
-        state: GraphState = {
-            "messages": messages,
-            "session_id": session_id,
-            "information": self.database_service.get_information(session_id),
-            "concept_design": self.concept_service.get_concept_design(session_id),
-            "spatial_design": self.spatial_service.get_spatial_design(session_id),
-            "detailed_design": self.detailed_service.get_detailed_design(session_id),
-        }
         self.logger.info("Chat turn for session %s (%d messages)", session_id, len(messages))
-        return self.run(state)
+        return self.run(self._initial_state(session_id, messages))
+
+    def stream_chat(
+        self, session_id: UUID, messages: list[AnyMessage]
+    ) -> Iterator[tuple[str, Any]]:
+        """Like `chat`, but yield the reply token by token while the graph runs.
+
+        Yields `("token", text)` for each piece of text the agent writes, then exactly one
+        `("state", final_state)`, the same state `chat` returns. A step can write some text
+        before calling a tool, so the tokens are only a live preview: the reply is the last
+        message of the final state.
+        """
+        state = self._initial_state(session_id, messages)
+        self.logger.info(
+            "Streamed chat turn for session %s (%d messages)", session_id, len(messages)
+        )
+        final = state
+        # subgraphs=True: the agents live in subgraphs, and only then are their tokens streamed.
+        stream = self.graph.stream(state, stream_mode=["messages", "values"], subgraphs=True)
+        for namespace, mode, data in stream:
+            if mode == "values":
+                if not namespace:  # the state of the main graph, not of a subgraph
+                    final = data
+                continue
+            chunk, metadata = data
+            # Only the agents talk to the user: tools may call models for their own needs.
+            is_agent = metadata.get("langgraph_node") == "agent"
+            if is_agent and isinstance(chunk, AIMessageChunk) and chunk.text:
+                yield "token", chunk.text
+        yield "state", final
 
 
 @lru_cache(maxsize=1)
