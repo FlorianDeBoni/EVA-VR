@@ -7,6 +7,7 @@ from openai import APIError
 from backend.api.main import app
 from backend.api.routes import speech
 from backend.services import textToSpeechService as module
+from backend.services.streams import prime
 from backend.services.textToSpeechService import TextToSpeechError, TextToSpeechService
 
 
@@ -116,3 +117,109 @@ def test_endpoint_maps_upstream_error_to_502(monkeypatch):
 
 def test_endpoint_requires_text():
     assert TestClient(app).post("/speech/synthesize", json={}).status_code == 422
+
+
+class FakeStreamingOpenAI:
+    """Mimics `audio.speech.with_streaming_response.create(...)` as a context manager."""
+
+    def __init__(self, chunks=(b"AU", b"DIO"), error=None):
+        self.calls = []
+        self.closed = False
+        self._chunks = chunks
+        self._error = error
+        self.audio = SimpleNamespace(
+            speech=SimpleNamespace(with_streaming_response=SimpleNamespace(create=self._create))
+        )
+
+    def _create(self, **kwargs):
+        self.calls.append(kwargs)
+        if self._error:
+            raise self._error
+        outer = self
+
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                outer.closed = True
+
+            def iter_bytes(self, chunk_size):
+                outer.chunk_size = chunk_size
+                yield from outer._chunks
+
+        return Response()
+
+
+def test_stream_synthesize_yields_the_chunks_and_closes_the_response():
+    client = FakeStreamingOpenAI()
+    chunks, content_type = TextToSpeechService(client=client).stream_synthesize(
+        "Hello", voice="nova", chunk_size=8
+    )
+
+    assert content_type == "audio/mpeg"
+    assert list(chunks) == [b"AU", b"DIO"]
+    assert client.closed
+    assert client.chunk_size == 8
+    assert client.calls == [
+        {"model": "tts-model", "voice": "nova", "input": "Hello", "response_format": "mp3"}
+    ]
+
+
+def test_stream_synthesize_validates_before_streaming():
+    client = FakeStreamingOpenAI()
+    service = TextToSpeechService(client=client)
+
+    with pytest.raises(TextToSpeechError):
+        service.stream_synthesize("   ")
+    with pytest.raises(TextToSpeechError):
+        service.stream_synthesize("Hi", audio_format="ogg")
+    assert client.calls == []
+
+
+def test_stream_synthesize_raises_upstream_errors_before_the_first_chunk():
+    error = APIError("upstream down", request=SimpleNamespace(), body=None)
+    with pytest.raises(APIError):
+        TextToSpeechService(client=FakeStreamingOpenAI(error=error)).stream_synthesize("Hi")
+
+
+class FakeStreamingService(FakeService):
+    def stream_synthesize(self, text, voice=None, audio_format=None, instructions=None):
+        self.seen = (text, voice, audio_format, instructions)
+        if self._error:
+            raise self._error
+        return iter([b"AU", b"DIO"]), "audio/mpeg"
+
+
+def test_endpoint_streams_the_audio_when_asked(monkeypatch):
+    service = FakeStreamingService()
+    response = _post(monkeypatch, service, text="Hello", stream=True, instructions="calm")
+
+    assert response.status_code == 200
+    assert response.content == b"AUDIO"
+    assert response.headers["content-type"] == "audio/mpeg"
+    assert service.seen == ("Hello", None, None, "calm")
+
+
+def test_endpoint_maps_streaming_errors_to_http_statuses(monkeypatch):
+    invalid = _post(
+        monkeypatch, FakeStreamingService(TextToSpeechError("x")), text="a", stream=True
+    )
+    error = APIError("upstream down", request=SimpleNamespace(), body=None)
+    upstream = _post(monkeypatch, FakeStreamingService(error), text="a", stream=True)
+
+    assert (invalid.status_code, upstream.status_code) == (422, 502)
+
+
+def test_prime_runs_the_work_before_the_first_item_and_keeps_every_item():
+    started = []
+
+    def work():
+        started.append(True)
+        yield from [1, 2]
+
+    items = prime(work())
+
+    assert started == [True]
+    assert list(items) == [1, 2]
+    assert list(prime(iter(()))) == []
