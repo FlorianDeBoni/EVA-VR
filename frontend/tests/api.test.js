@@ -181,3 +181,62 @@ test("fetchImage reports a refused or missing picture with its status", async ()
   });
   await assert.rejects(down.fetchImage("http://api/x"), (e) => e.status === 0);
 });
+
+const streamOf = (...parts) =>
+  new ReadableStream({
+    start(controller) {
+      for (const part of parts) controller.enqueue(new TextEncoder().encode(part));
+      controller.close();
+    },
+  });
+
+async function collect(chunks) {
+  const decoder = new TextDecoder();
+  let text = "";
+  for await (const chunk of chunks) text += decoder.decode(chunk);
+  return text;
+}
+
+test("synthesizeStream asks for a stream and exposes the audio chunks as they come", async () => {
+  let call;
+  const api = createApi("http://api", async (url, init) => {
+    call = { url, init };
+    return new Response(streamOf("AU", "DIO"), { status: 200, headers: { "Content-Type": "audio/mpeg" } });
+  });
+  const controller = new AbortController();
+
+  const { chunks, contentType } = await api.synthesizeStream("Hello", controller.signal);
+
+  assert.equal(call.url, "http://api/speech/synthesize");
+  assert.deepEqual(JSON.parse(call.init.body), { text: "Hello", stream: true });
+  assert.equal(call.init.signal, controller.signal);
+  assert.equal(contentType, "audio/mpeg");
+  assert.equal(await collect(chunks), "AUDIO");
+});
+
+test("synthesizeStream throws an ApiError when the API refuses before streaming", async () => {
+  const api = createApi("http://api", async () => json(502, { detail: "upstream down" }));
+
+  await assert.rejects(api.synthesizeStream("x"), (error) => error.status === 502 && error.message === "upstream down");
+});
+
+test("synthesizeStream reports an unreachable API, but lets an abort through", async () => {
+  const down = createApi("http://api", async () => {
+    throw new TypeError("failed to fetch");
+  });
+  await assert.rejects(down.synthesizeStream("x"), (error) => error.status === 0 && /Cannot reach/.test(error.message));
+
+  const aborted = createApi("http://api", async () => {
+    throw new DOMException("aborted", "AbortError");
+  });
+  await assert.rejects(aborted.synthesizeStream("x"), (error) => error.name === "AbortError");
+});
+
+test("the audio stream carries the API key", async () => {
+  let headers;
+  const api = createApi("http://api", async (url, init) => ((headers = init.headers), new Response(streamOf("A"))), "k3y");
+
+  await api.synthesizeStream("x");
+
+  assert.equal(headers.Authorization, "Bearer k3y");
+});
