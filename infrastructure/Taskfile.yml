@@ -10,6 +10,8 @@ vars:
   BACKEND_COMPOSE: docker compose --env-file ../backend/.env.backend --env-file .env.infrastructure -f backend/docker-compose.yml
   # Backend + frontend behind Caddy (/eva-vr). CADDY_NETWORK defaults to "caddy".
   DEPLOY_COMPOSE: CADDY_NETWORK=${CADDY_NETWORK:-caddy} docker compose --env-file ../backend/.env.backend -f docker-compose.deploy.yml
+  # Same, with a Langfuse that is not run here: the backend uses LANGFUSE_HOST of backend/.env.backend.
+  DEPLOY_EXTERNAL_COMPOSE: CADDY_NETWORK=${CADDY_NETWORK:-caddy} docker compose --env-file ../backend/.env.backend -f docker-compose.deploy.yml -f docker-compose.deploy.external-langfuse.yml
 
 tasks:
   dev:backend:
@@ -24,6 +26,21 @@ tasks:
     desc: Build the backend and frontend images (no start). Lets the build overlap with Langfuse booting
     cmds:
       - "{{.DEPLOY_COMPOSE}} build"
+  dev:deploy:external-langfuse:
+    desc: Same as dev:deploy, but the backend talks to the Langfuse of LANGFUSE_HOST in backend/.env.backend (no local Langfuse)
+    cmds:
+      - "{{.DEPLOY_EXTERNAL_COMPOSE}} up --build -d"
+  build:deploy:external-langfuse:
+    desc: Build the backend and frontend images (no start), for deploy:start:external-langfuse
+    cmds:
+      - "{{.DEPLOY_EXTERNAL_COMPOSE}} build"
+  seed:prompts:external-langfuse:
+    desc: Publish the prompts of langfuse/prompts/*.md as "production" to the Langfuse of LANGFUSE_HOST. NOT run by deploy:start:external-langfuse - it adds versions to that instance
+    cmds:
+      - >-
+        {{.DEPLOY_EXTERNAL_COMPOSE}} run --rm --no-deps
+        -v ./langfuse/prompts:/seed/prompts:ro
+        backend python -m backend.scripts.seed_prompts /seed/prompts
   seed:prompts:
     desc: Publish the prompts of langfuse/prompts/*.md to Langfuse as "production" (needs Langfuse; runs on the Caddy network, so LANGFUSE_HOST can be http://langfuse-web:3000)
     cmds:

@@ -21,6 +21,17 @@ tasks:
       - task: deploy:prepare
       - task: seed:prompts
       - task: dev:deploy
+  deploy:start:external-langfuse:
+    desc: DEPLOY mode with an online Langfuse - database, then backend and frontend in Docker behind Caddy; no local Langfuse, LANGFUSE_HOST and keys come from backend/.env.backend, prompts are not seeded (task seed:prompts:external-langfuse)
+    cmds:
+      - task: stop:frontend
+      - task: deploy:prepare:external-langfuse
+      - task: dev:deploy:external-langfuse
+  deploy:prepare:external-langfuse:
+    desc: Run in parallel - database + migrations, and the Docker image builds (no Langfuse)
+    deps:
+      - dev:database
+      - build:deploy:external-langfuse
   deploy:prepare:
     desc: Run in parallel what does not depend on each other - database + migrations, Langfuse readiness, and the Docker image builds
     deps:

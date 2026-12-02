@@ -1,0 +1,7 @@
+# Override of docker-compose.deploy.yml for a Langfuse that is NOT run here (an online instance).
+# The backend then keeps the LANGFUSE_HOST of backend/.env.backend (read with --env-file) instead of
+# the internal http://langfuse-web:3000. LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY come from there too.
+services:
+  backend:
+    environment:
+      LANGFUSE_HOST: ${LANGFUSE_HOST:?set LANGFUSE_HOST in backend/.env.backend to the URL of your Langfuse}
