@@ -10,10 +10,13 @@ import SpatialPanel from "./components/SpatialPanel.vue";
 import ValidateButton from "./components/ValidateButton.vue";
 import VrButton from "./components/VrButton.vue";
 import { Conversation, STEPS } from "./conversation.js";
+import { docsPageUrl } from "./links.js";
 import { api } from "./services.js";
 
 // The conversation (session id, history, gathered information) lives here, in the browser.
-const conversation = reactive(new Conversation(api));
+const conversation = reactive(
+  new Conversation(api, undefined, { stream: import.meta.env.VITE_STREAM_CHAT === "true" }),
+);
 
 // The side panel is a tab: closed by default, so the chat takes the whole width.
 const panelOpen = ref(false);
@@ -32,6 +35,7 @@ const panelLabel = computed(() => PANEL_LABELS[(conversation.step ?? 1) - 1]);
       <ValidateButton :conversation="conversation" />
       <VrButton :conversation="conversation" />
       <HealthButton />
+      <a class="docs-link" :href="docsPageUrl()" target="_blank" rel="noopener">API docs</a>
       <button type="button" @click="conversation.reset()">New conversation</button>
     </header>
 

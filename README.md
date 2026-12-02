@@ -290,22 +290,31 @@ A Vue app (`frontend/`) that calls the API straight from the browser.
 
 ## API
 
+Every route except `/health/*` needs the API key: `Authorization: Bearer <API_KEY>` (`401` otherwise).
+The key is `API_KEY` in `backend/.env.backend`; the frontend sends the same value, set as
+`VITE_API_KEY` in `frontend/.env.frontend`. The backend refuses to start without it. Generate one with
+`python -c "import secrets; print(secrets.token_urlsafe(32))"`. Because the frontend runs in the
+browser, the key is part of its JavaScript bundle: it keeps out other clients, not someone who can open
+the app. Pictures are fetched with the key and shown from local object URLs (a plain `<img>` cannot
+send a header).
+
 | Route | Purpose |
 |-------|---------|
-| `POST /chat` | Run one turn. Body: `session_id` (optional, created if missing) and `messages` (whole history, oldest first, ends with a user message; empty for the welcome). Answer: `session_id`, `step`, `reply`, `information`, `concept`, `spatial_design`, `detailed_design`. |
+| `POST /chat` | Run one turn. Body: `session_id` (optional, created if missing) and `messages` (whole history, oldest first, ends with a user message; empty for the welcome). Answer: `session_id`, `step`, `reply`, `information`, `concept`, `spatial_design`, `detailed_design`. With `stream: true` the answer is server-sent events: `token` events while the agent writes, then a `done` event holding the usual answer (an `error` event if the turn fails midway). |
 | `GET /concept/{session_id}/references/{1..3}` | A reference image (bytes). |
 | `GET /concept/{session_id}/images/{version}` | A generated concept image (bytes, never changes). |
 | `GET /concept/{session_id}/validated` | The concept validated in step 2 (404 until validated). |
 | `GET /concept/{session_id}/spatial` | The spatial picture validated in step 3 (404 until validated). |
 | `POST /detailed-design/{session_id}/validate` | Accepts a picture of step 4 as the final design without the chat (body `{version}`, default the latest). Same rules as the assistant's tool; `409` with the reason when it cannot be validated yet. Returns the validated `detailed_design`. |
 | `GET /concept/{session_id}/final` | The final picture validated in step 4, shown by the VR page (404 until validated). |
-| `POST /speech/transcribe` | Speech to text (OpenAI proxy). |
+| `POST /speech/transcribe` | Speech to text (OpenAI proxy). With `stream=true` the transcript comes as server-sent events (needs a `gpt-4o-*-transcribe` model). |
+| `POST /speech/synthesize` | Text to speech (OpenAI proxy): JSON `{text, voice?, format?, instructions?}`, returns the audio. With `stream: true` the audio is sent in chunks while it is generated. |
 | `GET /health/live`, `/health/ready` | Probes. |
 
 `concept` is `{ reference_count, latest_version, is_validated, references_revision }`: enough for a
 client to build the image URLs above without receiving any base64 in the chat answer.
 `spatial_design` is `{ spaces, relationships, latest_image_version, is_validated }` (empty lists until
-the assistant drafts it; the picture is `GET /concept/{session_id}/images/{latest_image_version}`). Interactive docs are at `/docs`.
+the assistant drafts it; the picture is `GET /concept/{session_id}/images/{latest_image_version}`). Interactive docs are at `/docs`, and in the app at `docs.html` (the "API docs" link of the header): a simple page built from `/openapi.json`: for each route, curl, JavaScript and Python snippets to copy, with `Authorization: Bearer API_KEY`.
 
 ## Data
 
@@ -320,7 +329,7 @@ the assistant drafts it; the picture is `GET /concept/{session_id}/images/{lates
 | `detailed_design_drafts` | the working detailed design of the session, one row, replaced on every change |
 
 Init scripts are in `infrastructure/database/init/`. Docker only runs them when the database volume is
-first created, so `task dev:database` (run by `task start` and `task restart`) also applies them all to
+first created, so `task dev:database` (run by `task local:start` and `task deploy:start`) also applies them all to
 the running database with `task migrate:database`. The scripts are written to be safe to run again
 (`IF NOT EXISTS`, `CREATE OR REPLACE`), so a new script reaches an existing database without losing data.
 Add new schema changes as a new numbered script written the same way.
@@ -331,23 +340,24 @@ Requirements: Docker, [Task](https://taskfile.dev), [uv](https://docs.astral.sh/
 OpenAI API key.
 
 ```bash
-cp backend/.env.backend.template backend/.env.backend                          # add OPENAI_API_KEY
+cp backend/.env.backend.template backend/.env.backend                          # add OPENAI_API_KEY, API_KEY
 cp infrastructure/.env.infrastructure.template infrastructure/.env.infrastructure
-cp frontend/.env.frontend.template frontend/.env.frontend
+cp frontend/.env.frontend.template frontend/.env.frontend                      # VITE_API_KEY = API_KEY
 uv sync
 
-task start      # Langfuse, database, seed the prompts, backend, then the frontend
+task local:start      # Langfuse, database, seed the prompts, backend, then the frontend
 ```
 
 | Task | What it does |
 |------|--------------|
-| `task start` | Starts everything in order. The frontend stays in the foreground: Ctrl+C stops only the frontend. |
-| `task restart` | Stops everything (data kept), then starts it all again. Prompts are re-seeded. |
+| `task local:start` | **Local mode.** Starts everything in order: Langfuse, database, prompts, backend (Docker), frontend. The frontend stays in the foreground: Ctrl+C stops only the frontend. Open <http://localhost:5555>. |
+| `task deploy:start` | **Deploy mode** (a server with Caddy). Same services, but backend and frontend run in Docker on the `caddy` Docker network, with no port published: the app is served at `/eva-vr/`. Fails where that network does not exist. |
+| `task local:restart`, `task deploy:restart` | Stops everything (data kept), then starts that mode again. Prompts are re-seeded. |
 | `task migrate:database` | Applies the database init scripts to the running database (also done by `start` and `restart`). |
 | `task seed:prompts` | Publishes `infrastructure/langfuse/prompts/*.md` to Langfuse. Run it after editing a prompt file. |
 | `task docker:stop` | Stops the frontend dev server and the Docker services, keeping data. |
 | `task docker:delete` | Same, then deletes the containers and volumes: data is lost and every port is freed. |
-| `task test` | Backend tests with a coverage report. Frontend: `npm test` in `frontend/`. |
+| `task test` | Backend and frontend tests with coverage, ending with a side-by-side coverage summary. |
 
 Services: frontend <http://localhost:5173>, API <http://localhost:8888>, Langfuse
 <http://localhost:3000>, Postgres `localhost:5432`.
@@ -363,7 +373,7 @@ git-ignored). The ones worth knowing: `OPENAI_CHAT_MODEL` (the assistants, must 
 ```
 backend/
   api/                 FastAPI routes and schemas
-  services/            chat, database, concept design, prompts, speech to text
+  services/            chat, database, concept design, prompts, speech to text, text to speech
   infra/               OpenAI, Postgres and Langfuse clients
   src/graph/
     graph.py           main graph: router and step chaining
@@ -373,7 +383,7 @@ backend/
                        spatial_design, detailed_design)
     tools/             tools of the agents (gather_information, search_web_images,
                        generate_image, concept_design, spatial_design, detailed_design)
-frontend/              Vue app: index.html (the workshop) and vr.html (the final picture, full screen)
+frontend/              Vue app: index.html (the workshop), vr.html (the final picture, full screen) and docs.html (the API docs: copyable snippets)
 infrastructure/        Docker services, database init scripts, Langfuse prompts
 ```
 

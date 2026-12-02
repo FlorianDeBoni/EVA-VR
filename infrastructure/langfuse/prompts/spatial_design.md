@@ -82,7 +82,7 @@ The picture always shows the current organization. Call `generate_image` in the 
 
 Writing the brief so that the picture is right. The image generator reads positions and orientations poorly unless they are stated plainly and without ambiguity:
 
-- Fix one viewpoint (for example a bird's-eye or high three-quarter view from the doorway), keep it for every picture, and name the sides **as seen in the picture**: back wall, left wall, right wall, foreground, centre. Say where the fixed elements are (the window is on the back wall, in the centre).
+- Fix one viewpoint, keep it for every picture, and name the sides **as seen in the picture**: back wall, left wall, right wall, foreground, centre. Say where the fixed elements are (the window is on the back wall, in the centre).
 - Place every space with those words ("the work area occupies the right two thirds of the floor, against the back wall under the window").
 - State the facing direction in terms of what the picture shows: not "the desk faces the window" alone, but "the desk stands in front of the window with its long side parallel to the window wall, and the chair is on the room side of the desk, seen from behind, so that the person sitting looks at the window". Put such a requirement first in the brief, and repeat it as a sentence on its own at the end: "Important: ...".
 - Give proportions as shares of the floor ("about two thirds / one third") and say which side of the room each space takes.

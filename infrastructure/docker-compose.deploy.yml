@@ -18,6 +18,9 @@ services:
       context: ..
       dockerfile: infrastructure/backend/Dockerfile
     env_file: ../backend/.env.backend
+    environment:
+      # Langfuse is reached on the Caddy network here: wins over LANGFUSE_HOST of .env.backend.
+      LANGFUSE_HOST: http://langfuse-web:3000
     command: uvicorn backend.api.main:app --host 0.0.0.0 --port 3020
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -32,6 +35,8 @@ services:
       args:
         VITE_BASE_PATH: /eva-vr/
         VITE_API_URL: /eva-vr/api
+        # The frontend sends the backend's own API_KEY (read from backend/.env.backend).
+        VITE_API_KEY: ${API_KEY:-}
     restart: unless-stopped
     logging: *default-logging
     networks: [caddy]

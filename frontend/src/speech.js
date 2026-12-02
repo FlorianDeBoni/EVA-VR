@@ -67,3 +67,41 @@ export class Recorder {
     }, LEVEL_SAMPLE_MS);
   }
 }
+
+/**
+ * Plays audio while it downloads: `chunks` is an async iterable of bytes of type `contentType`.
+ * Resolves with { audio, done } as soon as playback was requested; `done` settles when every
+ * chunk was handed to the player (and rejects if the download fails). Where the browser cannot
+ * play a stream of this type (no MediaSource), the whole audio is awaited first.
+ * `env` stands for the browser globals (replaceable in tests).
+ */
+export async function playAudioStream({ chunks, contentType }, env = globalThis) {
+  const { MediaSource, Audio, URL, Blob } = env;
+
+  if (!MediaSource?.isTypeSupported(contentType)) {
+    const parts = [];
+    for await (const chunk of chunks) parts.push(chunk);
+    const audio = new Audio(URL.createObjectURL(new Blob(parts, { type: contentType })));
+    await audio.play();
+    return { audio, done: Promise.resolve() };
+  }
+
+  const source = new MediaSource();
+  const audio = new Audio(URL.createObjectURL(source));
+  await new Promise((resolve) => source.addEventListener("sourceopen", resolve, { once: true }));
+  const buffer = source.addSourceBuffer(contentType);
+  // One append at a time: the buffer rejects a new chunk while it is still updating.
+  const append = (chunk) =>
+    new Promise((resolve, reject) => {
+      buffer.addEventListener("updateend", resolve, { once: true });
+      buffer.addEventListener("error", () => reject(new Error("Audio playback failed")), { once: true });
+      buffer.appendBuffer(chunk);
+    });
+  const done = (async () => {
+    for await (const chunk of chunks) await append(chunk);
+    source.endOfStream();
+  })();
+  done.catch(() => {}); // the caller decides what a failure means; never an unhandled rejection
+  await audio.play();
+  return { audio, done };
+}

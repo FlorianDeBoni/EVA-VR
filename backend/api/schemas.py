@@ -25,6 +25,23 @@ class TranscriptionResponse(BaseModel):
     text: str
 
 
+class SpeechRequest(BaseModel):
+    """Text to read aloud, with optional voice settings (defaults come from .env.backend)."""
+
+    text: str = Field(min_length=1, description="Text to synthesize")
+    voice: str | None = Field(default=None, description="OpenAI voice, e.g. 'alloy'")
+    format: str | None = Field(
+        default=None, description="mp3, opus, aac, flac, wav or pcm. Default: TTS_FORMAT"
+    )
+    instructions: str | None = Field(
+        default=None, description="Optional tone/style hint (gpt-4o-mini-tts only)"
+    )
+    stream: bool = Field(
+        default=False,
+        description="Send the audio while it is generated (chunked response) instead of at the end",
+    )
+
+
 class ChatMessage(BaseModel):
     """One message of the conversation, as sent by the client."""
 
@@ -44,6 +61,15 @@ class ChatRequest(BaseModel):
             "Whole history, oldest first. Empty to let the assistant open the conversation; "
             "otherwise it ends with the user's message."
         )
+    )
+
+    stream: bool = Field(
+        default=False,
+        description=(
+            "Answer with server-sent events: `token` events with the reply as it is written, "
+            "then one `done` event holding the usual ChatResponse. An `error` event ends the "
+            "stream if the turn fails after it started."
+        ),
     )
 
     @model_validator(mode="after")

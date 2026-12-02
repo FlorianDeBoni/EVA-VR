@@ -6,6 +6,10 @@ class SpeechToTextError(ValueError):
     """The audio cannot be sent for transcription (empty or too large)."""
 
 
+class TextToSpeechError(ValueError):
+    """The text cannot be sent for synthesis (empty, too long or unsupported format)."""
+
+
 class PromptNotFoundError(LookupError):
     """Langfuse has no prompt with this name under the configured label."""
 

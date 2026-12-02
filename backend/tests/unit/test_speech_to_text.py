@@ -125,3 +125,95 @@ def test_endpoint_maps_upstream_error_to_502(monkeypatch):
 
 def test_endpoint_requires_a_file():
     assert TestClient(app).post("/speech/transcribe").status_code == 422
+
+
+class FakeStreamingOpenAI(FakeOpenAI):
+    """Returns the events of a streamed transcription when `stream=True`."""
+
+    def __init__(self, events=None, error=None):
+        super().__init__()
+        self._events = events or [
+            SimpleNamespace(type="transcript.text.delta", delta="bon"),
+            SimpleNamespace(type="transcript.text.delta", delta="jour"),
+            SimpleNamespace(type="transcript.text.done", text="bonjour"),
+        ]
+        self._error = error
+
+    def _create(self, **kwargs):
+        self.calls.append(kwargs)
+        if self._error:
+            raise self._error
+        return iter(self._events)
+
+
+def test_stream_transcribe_yields_delta_then_done_events():
+    client = FakeStreamingOpenAI()
+    events = SpeechToTextService(client=client).stream_transcribe(b"abc", "v.wav", language="fr")
+
+    assert list(events) == [
+        {"type": "transcript.text.delta", "delta": "bon"},
+        {"type": "transcript.text.delta", "delta": "jour"},
+        {"type": "transcript.text.done", "text": "bonjour"},
+    ]
+    assert client.calls == [
+        {"model": "stt-model", "file": ("v.wav", b"abc"), "language": "fr", "stream": True}
+    ]
+
+
+def test_stream_transcribe_validates_before_streaming():
+    client = FakeStreamingOpenAI()
+    service = SpeechToTextService(client=client)
+
+    with pytest.raises(SpeechToTextError):
+        service.stream_transcribe(b"", "v.wav")
+    with pytest.raises(SpeechToTextError):
+        service.stream_transcribe(b"x" * 101, "v.wav")
+    assert client.calls == []
+
+
+def test_stream_transcribe_raises_upstream_errors_before_the_first_event():
+    error = APIError("whisper-1 cannot stream", request=SimpleNamespace(), body=None)
+    with pytest.raises(APIError):
+        SpeechToTextService(client=FakeStreamingOpenAI(error=error)).stream_transcribe(
+            b"a", "v.wav"
+        )
+
+
+class FakeStreamingService(FakeService):
+    def stream_transcribe(self, audio, filename, content_type=None, language=None, prompt=None):
+        self.seen = (audio, filename, content_type, language, prompt)
+        if self._error:
+            raise self._error
+        return iter(
+            [
+                {"type": "transcript.text.delta", "delta": "sal"},
+                {"type": "transcript.text.done", "text": "salut é"},
+            ]
+        )
+
+
+def test_endpoint_streams_server_sent_events_when_asked(monkeypatch):
+    service = FakeStreamingService()
+    response = _post(monkeypatch, service, language="fr", stream="true")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert response.text == (
+        'data: {"type": "transcript.text.delta", "delta": "sal"}\n\n'
+        'data: {"type": "transcript.text.done", "text": "salut é"}\n\n'
+    )
+    assert service.seen == (b"abc", "voice.webm", "audio/webm", "fr", None)
+
+
+def test_endpoint_does_not_stream_by_default(monkeypatch):
+    response = _post(monkeypatch, FakeService())
+    assert response.json() == {"text": "salut"}
+
+
+def test_endpoint_maps_streaming_errors_to_http_statuses(monkeypatch):
+    error = APIError("upstream down", request=SimpleNamespace(), body=None)
+
+    invalid = _post(monkeypatch, FakeStreamingService(SpeechToTextError("empty")), stream="true")
+    upstream = _post(monkeypatch, FakeStreamingService(error), stream="true")
+
+    assert (invalid.status_code, upstream.status_code) == (422, 502)

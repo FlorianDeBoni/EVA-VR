@@ -3,7 +3,9 @@ version: "3"
 dotenv: ["backend/.env.backend"]
 
 # Docker tasks (dev:deploy, dev:backend, dev:langfuse, docker:stop, docker:delete) live in infrastructure/.
-# `start` runs backend + frontend in Docker (deploy compose); `dev:local` runs the frontend with npm.
+# Two modes, never mixed:
+#   `task deploy:start` - everything in Docker behind Caddy (/eva-vr), for a server. Nothing is published on the host.
+#   `task local:start`  - your machine: backend in Docker (port API_PORT), frontend with npm (port FRONTEND_PORT).
 includes:
   infrastructure:
     taskfile: infrastructure/Taskfile.yml
@@ -11,31 +13,44 @@ includes:
     flatten: true
 
 tasks:
-  start:
-    desc: Start everything - Langfuse, database, seed the prompts, then backend and frontend in Docker behind Caddy (/eva-vr)
+  deploy:start:
+    desc: DEPLOY mode - Langfuse, database, seed the prompts, then backend and frontend in Docker behind Caddy (/eva-vr); needs the Caddy network
     cmds:
-      - task: stop:frontend # a frontend left from a previous run would hold its port
+      - task: stop:frontend # a frontend left from a local run would hold its port
       - task: dev:langfuse:deploy
-      - task: start:prepare
+      - task: deploy:prepare
       - task: seed:prompts
       - task: dev:deploy
-  start:prepare:
+  deploy:prepare:
     desc: Run in parallel what does not depend on each other - database + migrations, Langfuse readiness, and the Docker image builds
     deps:
       - dev:database
       - wait:langfuse
       - build:deploy
-  restart:
-    desc: Stop everything (data kept), then start it all again. Prompts are re-seeded.
+  deploy:restart:
+    desc: Stop everything (data kept), then deploy again. Prompts are re-seeded.
     cmds:
       - task: docker:stop
-      - task: start
-  dev:local:
-    desc: Local development - backend in Docker with auto-reload, then the frontend dev server (Ctrl+C stops the frontend only)
+      - task: deploy:start
+  local:start:
+    desc: LOCAL mode - Langfuse, database, seed the prompts, backend in Docker (auto-reload), then the frontend dev server (Ctrl+C stops the frontend only)
     cmds:
       - task: stop:frontend
+      - task: dev:langfuse
+      - task: local:prepare
+      - task: seed:prompts:local
       - task: dev:backend
       - task: dev:frontend
+  local:prepare:
+    desc: Run in parallel - database + migrations, Langfuse readiness
+    deps:
+      - dev:database
+      - wait:langfuse
+  local:restart:
+    desc: Stop everything (data kept), then start the local mode again. Prompts are re-seeded.
+    cmds:
+      - task: docker:stop
+      - task: local:start
   dev:frontend:
     desc: Install dependencies and start the frontend dev server (Ctrl+C to stop)
     dir: frontend
@@ -43,7 +58,7 @@ tasks:
       - npm install
       - npm run dev
   test:
-    desc: Run the test suite with a coverage report
+    desc: Run the backend and frontend tests with coverage, then print both summaries side by side
     cmds:
       - >-
         uv run pytest
@@ -51,3 +66,11 @@ tasks:
         --cov-report=term-missing
         --cov-report=html:htmlcov
         --cov-report=xml:coverage.xml
+      - >-
+        cd frontend && node --test
+        --experimental-test-coverage
+        --test-coverage-include="src/**"
+        --test-reporter=spec --test-reporter-destination=stdout
+        --test-reporter=lcov --test-reporter-destination=coverage/lcov.info
+        "tests/**/*.test.js"
+      - node scripts/coverage-summary.mjs

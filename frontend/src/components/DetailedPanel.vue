@@ -1,6 +1,8 @@
 <script setup>
 import { computed } from "vue";
 
+import AuthImage from "./AuthImage.vue";
+
 const props = defineProps({ conversation: { type: Object, required: true } });
 
 const design = computed(() => props.conversation.detailedDesign);
@@ -51,12 +53,12 @@ function where(detail) {
 
     <figure v-if="pictureUrl">
       <figcaption>{{ design.is_validated ? "Final picture" : "Picture" }}, version {{ design.latest_image_version }}</figcaption>
-      <img :src="pictureUrl" :alt="`Picture with the details, version ${design.latest_image_version}`" />
+      <AuthImage :src="pictureUrl" :alt="`Picture with the details, version ${design.latest_image_version}`" />
     </figure>
 
     <figure>
       <figcaption>Spatial picture it starts from</figcaption>
-      <img :src="spatialUrl" alt="Validated spatial picture" />
+      <AuthImage :src="spatialUrl" alt="Validated spatial picture" />
     </figure>
 
     <p v-if="!groups.length" class="empty">The assistant is drafting the details…</p>

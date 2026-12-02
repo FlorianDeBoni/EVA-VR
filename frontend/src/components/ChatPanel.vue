@@ -1,8 +1,9 @@
 <script setup>
-import { nextTick, onMounted, ref, watch } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
+import AuthImage from "./AuthImage.vue";
 import { api } from "../services.js";
-import { hasSpeech, Recorder } from "../speech.js";
+import { hasSpeech, playAudioStream, Recorder } from "../speech.js";
 
 const props = defineProps({ conversation: { type: Object, required: true } });
 
@@ -14,10 +15,17 @@ const recording = ref(false);
 const transcribing = ref(false);
 const messagesEl = ref(null);
 const recorder = new Recorder();
+const streamTranscript = import.meta.env.VITE_STREAM_STT === "true"; // words appear while recognized
 const speechLimits = {
   minMs: Number(import.meta.env.VITE_STT_MIN_MS),
   minLevel: Number(import.meta.env.VITE_STT_MIN_LEVEL),
 };
+
+const streamSpeech = import.meta.env.VITE_STREAM_TTS === "true"; // play while it downloads
+const speakingIndex = ref(null); // message being read aloud (or fetched), if any
+let audio = null;
+let download = null; // aborts the audio still being downloaded
+let readToken = 0; // invalidates a read still waiting for its audio
 
 const busy = () => pendingText.value !== null || starting.value;
 
@@ -34,10 +42,60 @@ async function welcome() {
   }
 }
 
+function stopReading() {
+  readToken++;
+  speakingIndex.value = null;
+  download?.abort();
+  download = null;
+  if (audio) {
+    audio.pause();
+    URL.revokeObjectURL(audio.src);
+    audio = null;
+  }
+}
+
+function failReading(token, error) {
+  if (token !== readToken) return; // stopped on purpose (the aborted download throws too)
+  stopReading();
+  errors.value = [`Read aloud failed: ${error.message}`];
+}
+
+// Text to speech: click again to stop.
+async function toggleReading(index) {
+  if (speakingIndex.value === index) return stopReading();
+  stopReading();
+  const token = readToken;
+  speakingIndex.value = index;
+  try {
+    const text = props.conversation.messages[index].content;
+    if (streamSpeech) {
+      download = new AbortController();
+      const source = await api.synthesizeStream(text, download.signal);
+      if (token !== readToken) return;
+      const played = await playAudioStream(source);
+      if (token !== readToken) return played.audio.pause();
+      audio = played.audio;
+      audio.onended = stopReading;
+      played.done.catch((error) => failReading(token, error));
+      return;
+    }
+    const blob = await api.synthesize(text);
+    if (token !== readToken) return;
+    audio = new Audio(URL.createObjectURL(blob));
+    audio.onended = stopReading;
+    await audio.play();
+  } catch (error) {
+    failReading(token, error);
+  }
+}
+
+onBeforeUnmount(stopReading);
+
 // A new conversation starts from a clean panel, with a new welcome message.
 watch(
   () => props.conversation.sessionId,
   () => {
+    stopReading();
     input.value = "";
     pendingText.value = null;
     errors.value = [];
@@ -53,7 +111,15 @@ async function scrollDown() {
   messagesEl.value.scrollTop = messagesEl.value.scrollHeight;
 }
 
-watch(() => [props.conversation.messages.length, pendingText.value, errors.value.length], scrollDown);
+watch(
+  () => [
+    props.conversation.messages.length,
+    props.conversation.partial.length,
+    pendingText.value,
+    errors.value.length,
+  ],
+  scrollDown,
+);
 
 async function send() {
   const text = input.value.trim();
@@ -97,12 +163,22 @@ async function toggleRecording() {
       errors.value = ["No speech detected, nothing was sent. Check your microphone and speak a bit longer."];
       return;
     }
-    const text = (await api.transcribe(blob, filename)).trim();
+    const before = input.value.trim();
+    const join = (text) => [before, text.trim()].filter(Boolean).join(" ");
+    let text;
+    if (streamTranscript) {
+      let partial = "";
+      text = await api.transcribeStream(blob, filename, (delta) => (input.value = join((partial += delta))));
+    } else {
+      text = await api.transcribe(blob, filename);
+    }
+    text = text.trim();
     if (!text) {
+      input.value = before;
       errors.value = ["No words were recognized. Try again."];
       return;
     }
-    input.value = [input.value.trim(), text].filter(Boolean).join(" ");
+    input.value = join(text);
   } catch (error) {
     errors.value = [`Speech to text failed: ${error.message}`];
   } finally {
@@ -119,9 +195,20 @@ async function toggleRecording() {
       </p>
       <div v-for="(message, i) in conversation.messages" :key="i" class="message" :class="message.role">
         {{ message.content }}
+        <button
+          v-if="message.role === 'assistant'"
+          type="button"
+          class="read"
+          :class="{ active: speakingIndex === i }"
+          :title="speakingIndex === i ? 'Stop reading' : 'Read aloud'"
+          :aria-label="speakingIndex === i ? 'Stop reading' : 'Read aloud'"
+          @click="toggleReading(i)"
+        >
+          {{ speakingIndex === i ? "⏹" : "🔊" }}
+        </button>
         <div v-if="message.images?.some((image) => conversation.isCurrent(image))" class="images">
           <template v-for="image in message.images" :key="`${image.kind}${image.id}`">
-            <img
+            <AuthImage
               v-if="conversation.isCurrent(image)"
               :class="`image-${image.kind}`"
               :src="conversation.imageUrl(image)"
@@ -131,10 +218,14 @@ async function toggleRecording() {
           </template>
         </div>
       </div>
-      <div v-if="starting" class="message assistant pending">…</div>
+      <div v-if="starting" class="message assistant" :class="{ pending: !conversation.partial }">
+        {{ conversation.partial || "…" }}
+      </div>
       <template v-if="pendingText !== null">
         <div class="message user">{{ pendingText }}</div>
-        <div class="message assistant pending">…</div>
+        <div class="message assistant" :class="{ pending: !conversation.partial }">
+          {{ conversation.partial || "…" }}
+        </div>
       </template>
       <div v-for="(error, i) in errors" :key="`e${i}`" class="message error">{{ error }}</div>
     </div>
