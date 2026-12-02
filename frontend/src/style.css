@@ -104,3 +104,7 @@ main { flex: 1; min-height: 0; display: flex; gap: 12px; position: relative; }
     width: min(440px, calc(100% - 52px));
   }
 }
+
+/* Header link to the API docs (Swagger). */
+.docs-link { color: var(--muted); text-decoration: none; font-size: 0.85rem; }
+.docs-link:hover { color: var(--accent); }

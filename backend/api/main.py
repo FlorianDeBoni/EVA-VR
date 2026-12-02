@@ -9,7 +9,13 @@ from backend.src.settings.envManager import EnvKeyName, EnvManager
 def create_app() -> FastAPI:
     """Build the FastAPI application."""
     load_api_key()  # fail at startup, not on the first request, when the key is missing
-    app = FastAPI(title="EVA-VR API", version="0.1.0")
+    app = FastAPI(
+        title="EVA-VR API",
+        version="0.1.0",
+        redoc_url=None,  # one interactive page is enough: Swagger, at /docs
+        description="Every route except `/health/*` needs the API key in the header "
+        "`Authorization: Bearer <API_KEY>`.",
+    )
 
     # The frontend calls the API straight from the browser, from another origin.
     origins = EnvManager.get_env_variable(EnvKeyName.KEY_CORS_ORIGINS)

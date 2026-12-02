@@ -12,8 +12,8 @@ export default defineConfig(({ mode }) => {
     // Public path of the app. "/" locally; "/eva-vr/" when served behind the reverse proxy.
     base: env.VITE_BASE_PATH || "/",
     plugins: [vue()],
-    // Two pages: the app, and the full-screen view of the final picture ("Go to VR").
-    build: { rollupOptions: { input: { main: page("index.html"), vr: page("vr.html") } } },
+    // Three pages: the app, the full-screen final picture ("Go to VR"), and the API docs (snippets).
+    build: { rollupOptions: { input: { main: page("index.html"), vr: page("vr.html"), docs: page("docs.html") } } },
     server: {
       port: Number(env.FRONTEND_PORT),
       // The backend only accepts the origins listed in its CORS_ORIGINS: never move to another port.

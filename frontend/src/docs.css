@@ -1,0 +1,35 @@
+:root {
+  --bg: #0b0f1a; --panel: #121828; --border: rgba(255, 255, 255, 0.12);
+  --text: #e8ecf5; --muted: #8b95ad; --accent: #6ea8ff; --ok: #4cd964; --ko: #ff453a;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); }
+#docs { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
+
+header h1 { margin: 0 0 8px; letter-spacing: 0.08em; }
+header p { color: var(--muted); margin: 4px 0; }
+code { font-family: ui-monospace, monospace; }
+p code { background: var(--panel); border-radius: 4px; padding: 1px 5px; color: var(--text); }
+
+.languages { display: flex; gap: 8px; margin: 16px 0 0; }
+button {
+  background: var(--panel); color: var(--text); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 14px; font: inherit; cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+.languages button.active { background: var(--accent); color: #04142e; border-color: var(--accent); font-weight: 600; }
+
+section h2 { margin: 40px 0 12px; font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+.route { position: relative; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.route h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 1rem; word-break: break-all; }
+.method { font: 700 0.75rem ui-monospace, monospace; padding: 3px 8px; border-radius: 6px; color: #04142e; background: var(--accent); }
+.method.post { background: var(--ok); }
+.summary { margin: 0 0 6px; }
+.route > p { color: var(--muted); font-size: 0.9rem; margin: 4px 0; }
+.params { color: var(--muted); font-size: 0.85rem; padding-left: 20px; margin: 8px 0; }
+.params code { color: var(--text); }
+
+.copy { position: absolute; right: 16px; bottom: 16px; font-size: 0.75rem; padding: 4px 10px; }
+pre { margin: 12px 0 0; padding: 14px; background: #060912; border: 1px solid var(--border); border-radius: 8px; overflow-x: auto; font-size: 0.82rem; line-height: 1.5; }
+.error { color: var(--ko); }

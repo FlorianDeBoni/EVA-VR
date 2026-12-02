@@ -38,3 +38,10 @@ def test_unknown_origin_gets_no_cors_headers(monkeypatch):
     response = client.get("/health/live", headers={"Origin": "http://evil.example"})
 
     assert "access-control-allow-origin" not in response.headers
+
+
+def test_only_the_swagger_page_is_served(monkeypatch):
+    client = _client(monkeypatch, "http://localhost:5173")
+
+    assert client.get("/docs").status_code == 200
+    assert client.get("/redoc").status_code == 404

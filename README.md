@@ -314,7 +314,7 @@ send a header).
 `concept` is `{ reference_count, latest_version, is_validated, references_revision }`: enough for a
 client to build the image URLs above without receiving any base64 in the chat answer.
 `spatial_design` is `{ spaces, relationships, latest_image_version, is_validated }` (empty lists until
-the assistant drafts it; the picture is `GET /concept/{session_id}/images/{latest_image_version}`). Interactive docs are at `/docs`.
+the assistant drafts it; the picture is `GET /concept/{session_id}/images/{latest_image_version}`). Interactive docs are at `/docs`, and in the app at `docs.html` (the "API docs" link of the header): a simple page built from `/openapi.json`: for each route, curl, JavaScript and Python snippets to copy, with `Authorization: Bearer API_KEY`.
 
 ## Data
 
@@ -383,7 +383,7 @@ backend/
                        spatial_design, detailed_design)
     tools/             tools of the agents (gather_information, search_web_images,
                        generate_image, concept_design, spatial_design, detailed_design)
-frontend/              Vue app: index.html (the workshop) and vr.html (the final picture, full screen)
+frontend/              Vue app: index.html (the workshop), vr.html (the final picture, full screen) and docs.html (the API docs: copyable snippets)
 infrastructure/        Docker services, database init scripts, Langfuse prompts
 ```
 
