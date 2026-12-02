@@ -3,7 +3,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import AuthImage from "./AuthImage.vue";
 import { api } from "../services.js";
-import { hasSpeech, Recorder } from "../speech.js";
+import { hasSpeech, playAudioStream, Recorder } from "../speech.js";
 
 const props = defineProps({ conversation: { type: Object, required: true } });
 
@@ -20,8 +20,10 @@ const speechLimits = {
   minLevel: Number(import.meta.env.VITE_STT_MIN_LEVEL),
 };
 
+const streamSpeech = import.meta.env.VITE_STREAM_TTS === "true"; // play while it downloads
 const speakingIndex = ref(null); // message being read aloud (or fetched), if any
 let audio = null;
+let download = null; // aborts the audio still being downloaded
 let readToken = 0; // invalidates a read still waiting for its audio
 
 const busy = () => pendingText.value !== null || starting.value;
@@ -42,11 +44,19 @@ async function welcome() {
 function stopReading() {
   readToken++;
   speakingIndex.value = null;
+  download?.abort();
+  download = null;
   if (audio) {
     audio.pause();
     URL.revokeObjectURL(audio.src);
     audio = null;
   }
+}
+
+function failReading(token, error) {
+  if (token !== readToken) return; // stopped on purpose (the aborted download throws too)
+  stopReading();
+  errors.value = [`Read aloud failed: ${error.message}`];
 }
 
 // Text to speech: click again to stop.
@@ -56,15 +66,25 @@ async function toggleReading(index) {
   const token = readToken;
   speakingIndex.value = index;
   try {
-    const blob = await api.synthesize(props.conversation.messages[index].content);
+    const text = props.conversation.messages[index].content;
+    if (streamSpeech) {
+      download = new AbortController();
+      const source = await api.synthesizeStream(text, download.signal);
+      if (token !== readToken) return;
+      const played = await playAudioStream(source);
+      if (token !== readToken) return played.audio.pause();
+      audio = played.audio;
+      audio.onended = stopReading;
+      played.done.catch((error) => failReading(token, error));
+      return;
+    }
+    const blob = await api.synthesize(text);
     if (token !== readToken) return;
     audio = new Audio(URL.createObjectURL(blob));
     audio.onended = stopReading;
     await audio.play();
   } catch (error) {
-    if (token !== readToken) return;
-    stopReading();
-    errors.value = [`Read aloud failed: ${error.message}`];
+    failReading(token, error);
   }
 }
 

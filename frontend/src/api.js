@@ -10,6 +10,20 @@ export class ApiError extends Error {
 const detailOf = (body) =>
   typeof body?.detail === "string" ? body.detail : JSON.stringify(body?.detail ?? body);
 
+/** The chunks of a fetch body (a ReadableStream), as an async iterable. */
+export async function* readChunks(body) {
+  const reader = body.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return;
+      yield value;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 /**
  * Thin client for the backend routes. Every call except the health probe carries
  * `Authorization: Bearer <apiKey>`. `fetchImpl` can be replaced in tests.
@@ -102,6 +116,31 @@ export function createApi(baseUrl, fetchImpl = (...args) => fetch(...args), apiK
       }
       if (!response.ok) throw new ApiError(response.status, detailOf(await response.json().catch(() => null)));
       return response.blob();
+    },
+
+    /**
+     * POST /speech/synthesize with `stream: true` -> { chunks, contentType }: `chunks` is an async
+     * iterable of audio bytes (Uint8Array) that arrive while the API generates them. Aborting
+     * `signal` stops the download.
+     */
+    async synthesizeStream(text, signal) {
+      let response;
+      try {
+        response = await fetchImpl(
+          url("/speech/synthesize"),
+          withKey({
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text, stream: true }),
+            signal,
+          }),
+        );
+      } catch (error) {
+        if (error.name === "AbortError") throw error;
+        throw new ApiError(0, `Cannot reach the API at ${baseUrl}`);
+      }
+      if (!response.ok) throw new ApiError(response.status, detailOf(await response.json().catch(() => null)));
+      return { chunks: readChunks(response.body), contentType: response.headers.get("Content-Type") };
     },
 
     /** POST /speech/transcribe -> the transcript text */
