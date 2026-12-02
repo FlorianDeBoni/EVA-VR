@@ -376,3 +376,103 @@ test("a validation that comes back after a reset is dropped", async () => {
   assert.equal(await pending, null);
   assert.equal(conversation.detailedDesign, null);
 });
+
+// ---- streamed turns
+
+function streamingApi(handler) {
+  const calls = [];
+  return {
+    calls,
+    async chat() {
+      throw new Error("a streamed conversation must not use chat()");
+    },
+    async chatStream(sessionId, messages, onToken) {
+      calls.push({ sessionId, messages });
+      return handler(sessionId, onToken);
+    },
+  };
+}
+
+test("a streamed turn shows the reply as it is written, then keeps the final one", async () => {
+  const seen = [];
+  let conversation;
+  const api = streamingApi((sessionId, onToken) => {
+    onToken("Who ");
+    seen.push(conversation.partial);
+    onToken("will");
+    seen.push(conversation.partial);
+    return { session_id: sessionId, reply: "Who will use the room?", information: INFO };
+  });
+  conversation = new Conversation(api, ids(), { stream: true });
+
+  const reply = await conversation.send("hello");
+
+  assert.deepEqual(seen, ["Who ", "Who will"]);
+  assert.equal(reply, "Who will use the room?");
+  assert.equal(conversation.partial, "");
+  assert.deepEqual(conversation.messages, [
+    { role: "user", content: "hello" },
+    { role: "assistant", content: "Who will use the room?" },
+  ]);
+  assert.deepEqual(api.calls[0].messages, [{ role: "user", content: "hello" }]);
+});
+
+test("a streamed welcome works like a plain one", async () => {
+  const api = streamingApi((sessionId) => ({ session_id: sessionId, reply: "Welcome!", information: INFO }));
+  const conversation = new Conversation(api, ids(), { stream: true });
+
+  assert.equal(await conversation.start(), "Welcome!");
+
+  assert.deepEqual(api.calls[0], { sessionId: "session-1", messages: [] });
+  assert.deepEqual(conversation.messages, [{ role: "assistant", content: "Welcome!" }]);
+});
+
+test("a streamed turn that fails midway clears the preview and the history stays retryable", async () => {
+  let fail = true;
+  const api = streamingApi((sessionId, onToken) => {
+    onToken("Who");
+    if (fail) throw new Error("upstream down");
+    return { session_id: sessionId, reply: "ok", information: INFO };
+  });
+  const conversation = new Conversation(api, ids(), { stream: true });
+
+  await assert.rejects(conversation.send("hello"), /upstream down/);
+  assert.equal(conversation.partial, "");
+  assert.deepEqual(conversation.messages, []);
+
+  fail = false;
+  await conversation.send("hello");
+  assert.equal(conversation.messages.length, 2);
+});
+
+test("tokens and the reply of a streamed turn that was reset meanwhile are dropped", async () => {
+  let release;
+  const api = streamingApi(
+    (sessionId, onToken) =>
+      new Promise((resolve) => {
+        release = () => {
+          onToken("late");
+          resolve({ session_id: sessionId, reply: "late", information: INFO });
+        };
+      }),
+  );
+  const conversation = new Conversation(api, ids(), { stream: true });
+
+  const pending = conversation.send("hello");
+  conversation.reset();
+  release();
+
+  assert.equal(await pending, null);
+  assert.equal(conversation.partial, "");
+  assert.deepEqual(conversation.messages, []);
+});
+
+test("without the stream option the plain chat route is used", async () => {
+  const api = fakeApi((sessionId) => ({ session_id: sessionId, reply: "ok", information: INFO }));
+  const conversation = new Conversation(api, ids());
+
+  await conversation.send("hello");
+
+  assert.equal(api.calls.length, 1);
+  assert.equal(conversation.partial, "");
+});

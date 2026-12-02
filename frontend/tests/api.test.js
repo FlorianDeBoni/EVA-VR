@@ -289,3 +289,60 @@ test("transcribeStream reports an unreachable API and carries the key", async ()
   assert.equal(await api.transcribeStream(new Blob(["x"]), "a.webm"), "");
   assert.equal(headers.Authorization, "Bearer k3y");
 });
+
+const BODY = { session_id: "s", step: 1, reply: "Who will use the room?" };
+
+const eventStream = (events) =>
+  new Response(streamOf(...sse(...events)), { status: 200, headers: { "Content-Type": "text/event-stream" } });
+
+test("chatStream posts stream=true, previews the tokens and returns the final body", async () => {
+  let call;
+  const api = createApi("http://api", async (url, init) => {
+    call = { url, init };
+    return eventStream([
+      { type: "token", delta: "Who " },
+      { type: "token", delta: "will" },
+      { type: "done", ...BODY },
+    ]);
+  });
+  const tokens = [];
+
+  const body = await api.chatStream("s", [{ role: "user", content: "hi" }], (t) => tokens.push(t));
+
+  assert.equal(call.url, "http://api/chat");
+  assert.deepEqual(JSON.parse(call.init.body), {
+    session_id: "s",
+    messages: [{ role: "user", content: "hi" }],
+    stream: true,
+  });
+  assert.deepEqual(tokens, ["Who ", "will"]);
+  assert.deepEqual(body, BODY); // the event type is not part of the body
+});
+
+test("chatStream throws the API's detail for an error before and during the stream", async () => {
+  const before = createApi("http://api", async () => json(503, { detail: "prompt missing" }));
+  await assert.rejects(before.chatStream("s", []), (error) => error.status === 503 && error.message === "prompt missing");
+
+  const during = createApi("http://api", async () =>
+    eventStream([{ type: "token", delta: "Who" }, { type: "error", detail: "upstream down" }]),
+  );
+  await assert.rejects(during.chatStream("s", []), (error) => error.status === 502 && error.message === "upstream down");
+});
+
+test("chatStream throws when the stream ends without a final event", async () => {
+  const api = createApi("http://api", async () => eventStream([{ type: "token", delta: "Who" }]));
+
+  await assert.rejects(api.chatStream("s", []), /stopped before it was complete/);
+});
+
+test("chatStream reports an unreachable API and carries the key", async () => {
+  const down = createApi("http://api", async () => {
+    throw new TypeError("failed to fetch");
+  });
+  await assert.rejects(down.chatStream("s", []), (error) => error.status === 0);
+
+  let headers;
+  const api = createApi("http://api", async (url, init) => ((headers = init.headers), eventStream([{ type: "done", ...BODY }])), "k3y");
+  await api.chatStream("s", []);
+  assert.equal(headers.Authorization, "Bearer k3y");
+});
