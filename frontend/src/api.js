@@ -89,6 +89,37 @@ export function createApi(baseUrl, fetchImpl = (...args) => fetch(...args), apiK
     },
 
     /**
+     * POST /chat with `stream: true` -> the same body as `chat`. `onToken(text)` is called with
+     * each piece of the reply as the agent writes it; it is only a preview: the `reply` of the
+     * returned body is the final one. Throws an ApiError if the turn fails, even midway.
+     */
+    async chatStream(sessionId, messages, onToken) {
+      let response;
+      try {
+        response = await fetchImpl(
+          url("/chat"),
+          withKey({
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ session_id: sessionId, messages, stream: true }),
+          }),
+        );
+      } catch {
+        throw new ApiError(0, `Cannot reach the API at ${baseUrl}`);
+      }
+      if (!response.ok) throw new ApiError(response.status, detailOf(await response.json().catch(() => null)));
+
+      let done = null;
+      for await (const { type, ...event } of readEvents(readChunks(response.body))) {
+        if (type === "token") onToken?.(event.delta);
+        else if (type === "done") done = event;
+        else if (type === "error") throw new ApiError(502, event.detail);
+      }
+      if (!done) throw new ApiError(0, "The answer stopped before it was complete");
+      return done;
+    },
+
+    /**
      * POST /detailed-design/{session}/validate -> the detailed design, now validated.
      * The final version without going through the chat. `version` defaults to the latest picture.
      * Throws an ApiError (409) saying why when it cannot be validated yet.

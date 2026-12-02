@@ -13,7 +13,9 @@ import { Conversation, STEPS } from "./conversation.js";
 import { api } from "./services.js";
 
 // The conversation (session id, history, gathered information) lives here, in the browser.
-const conversation = reactive(new Conversation(api));
+const conversation = reactive(
+  new Conversation(api, undefined, { stream: import.meta.env.VITE_STREAM_CHAT === "true" }),
+);
 
 // The side panel is a tab: closed by default, so the chat takes the whole width.
 const panelOpen = ref(false);

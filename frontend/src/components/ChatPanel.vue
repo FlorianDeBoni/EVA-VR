@@ -111,7 +111,15 @@ async function scrollDown() {
   messagesEl.value.scrollTop = messagesEl.value.scrollHeight;
 }
 
-watch(() => [props.conversation.messages.length, pendingText.value, errors.value.length], scrollDown);
+watch(
+  () => [
+    props.conversation.messages.length,
+    props.conversation.partial.length,
+    pendingText.value,
+    errors.value.length,
+  ],
+  scrollDown,
+);
 
 async function send() {
   const text = input.value.trim();
@@ -210,10 +218,14 @@ async function toggleRecording() {
           </template>
         </div>
       </div>
-      <div v-if="starting" class="message assistant pending">…</div>
+      <div v-if="starting" class="message assistant" :class="{ pending: !conversation.partial }">
+        {{ conversation.partial || "…" }}
+      </div>
       <template v-if="pendingText !== null">
         <div class="message user">{{ pendingText }}</div>
-        <div class="message assistant pending">…</div>
+        <div class="message assistant" :class="{ pending: !conversation.partial }">
+          {{ conversation.partial || "…" }}
+        </div>
       </template>
       <div v-for="(error, i) in errors" :key="`e${i}`" class="message error">{{ error }}</div>
     </div>

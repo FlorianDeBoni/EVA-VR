@@ -29,9 +29,11 @@ export function newImages(previous, next) {
  * message list is sent on every turn. A new conversation gets a new session id.
  */
 export class Conversation {
-  constructor(api, newId = () => crypto.randomUUID()) {
+  /** With `stream`, the reply is read while it is written: see `partial`. */
+  constructor(api, newId = () => crypto.randomUUID(), { stream = false } = {}) {
     this.api = api;
     this.newId = newId;
+    this.stream = stream;
     this.reset();
   }
 
@@ -39,6 +41,7 @@ export class Conversation {
   reset() {
     this.sessionId = this.newId();
     this.messages = []; // [{ role: "user" | "assistant", content }]
+    this.partial = ""; // the reply being written, while a streamed turn is running
     this.information = null; // what the agent has gathered so far
     this.step = null; // number of the workshop step, known after the first reply
     this.concept = null; // concept design progress: { reference_count, latest_version, ... }
@@ -105,10 +108,20 @@ export class Conversation {
     const sessionId = this.sessionId;
 
     // The API only knows roles and texts: the images of a message stay in the browser.
-    const body = await this.api.chat(
-      sessionId,
-      history.map(({ role, content }) => ({ role, content })),
-    );
+    const messages = history.map(({ role, content }) => ({ role, content }));
+    let body;
+    try {
+      if (this.stream) {
+        this.partial = "";
+        body = await this.api.chatStream(sessionId, messages, (text) => {
+          if (this.sessionId === sessionId) this.partial += text;
+        });
+      } else {
+        body = await this.api.chat(sessionId, messages);
+      }
+    } finally {
+      if (this.sessionId === sessionId) this.partial = "";
+    }
 
     if (this.sessionId !== sessionId) return null;
     const images = newImages(this.concept, body.concept);
