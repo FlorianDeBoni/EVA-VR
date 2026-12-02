@@ -21,7 +21,9 @@ services:
     environment:
       # Langfuse is reached on the Caddy network here: wins over LANGFUSE_HOST of .env.backend.
       LANGFUSE_HOST: http://langfuse-web:3000
-    command: uvicorn backend.api.main:app --host 0.0.0.0 --port 3020
+    # Caddy strips /eva-vr/api before forwarding. --root-path tells FastAPI it is served under that
+    # prefix, so the Swagger page (/eva-vr/api/docs) loads /eva-vr/api/openapi.json, not /openapi.json.
+    command: uvicorn backend.api.main:app --host 0.0.0.0 --port 3020 --root-path /eva-vr/api
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
