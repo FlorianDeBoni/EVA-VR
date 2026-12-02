@@ -240,3 +240,52 @@ test("the audio stream carries the API key", async () => {
 
   assert.equal(headers.Authorization, "Bearer k3y");
 });
+
+const sse = (...events) => events.map((event) => `data: ${JSON.stringify(event)}\n\n`);
+
+test("transcribeStream posts the audio with stream=true and returns the final text", async () => {
+  let call;
+  const api = createApi("http://api", async (url, init) => {
+    call = { url, init };
+    return new Response(
+      streamOf(
+        ...sse(
+          { type: "transcript.text.delta", delta: "bon" },
+          { type: "transcript.text.delta", delta: "jour" },
+          { type: "transcript.text.done", text: "bonjour" },
+        ),
+      ),
+      { status: 200, headers: { "Content-Type": "text/event-stream" } },
+    );
+  });
+  const deltas = [];
+
+  const text = await api.transcribeStream(new Blob(["x"]), "recording.webm", (delta) => deltas.push(delta));
+
+  assert.equal(call.url, "http://api/speech/transcribe");
+  assert.equal(call.init.body.get("stream"), "true");
+  assert.equal(call.init.body.get("file").name, "recording.webm");
+  assert.deepEqual(deltas, ["bon", "jour"]);
+  assert.equal(text, "bonjour");
+});
+
+test("transcribeStream throws the API's detail when the model cannot stream", async () => {
+  const api = createApi("http://api", async () => json(502, { detail: "whisper-1 cannot stream" }));
+
+  await assert.rejects(
+    api.transcribeStream(new Blob(["x"]), "a.webm"),
+    (error) => error.status === 502 && /cannot stream/.test(error.message),
+  );
+});
+
+test("transcribeStream reports an unreachable API and carries the key", async () => {
+  const down = createApi("http://api", async () => {
+    throw new TypeError("failed to fetch");
+  });
+  await assert.rejects(down.transcribeStream(new Blob(["x"]), "a.webm"), (error) => error.status === 0);
+
+  let headers;
+  const api = createApi("http://api", async (url, init) => ((headers = init.headers), new Response(streamOf())), "k3y");
+  assert.equal(await api.transcribeStream(new Blob(["x"]), "a.webm"), "");
+  assert.equal(headers.Authorization, "Bearer k3y");
+});
