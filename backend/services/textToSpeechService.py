@@ -1,9 +1,11 @@
+from collections.abc import Iterator
 from functools import lru_cache
 
 from openai import OpenAI
 
 from backend.infra.AIClient import AIClient
 from backend.services.errors import TextToSpeechError
+from backend.services.streams import prime
 from backend.src.settings.envManager import EnvKeyName, EnvManager
 from backend.src.settings.LogManager import LogManager
 
@@ -67,6 +69,29 @@ class TextToSpeechService:
             return self._max_chars
         return int(EnvManager.get_env_variable(EnvKeyName.KEY_TTS_MAX_CHARS))
 
+    def _request(
+        self, text: str, voice: str | None, audio_format: str | None, instructions: str | None
+    ) -> tuple[dict, str]:
+        """Validate the input; return the OpenAI arguments and the MIME type of the audio."""
+        if not text or not text.strip():
+            raise TextToSpeechError("text is empty")
+        if len(text) > self.max_chars:
+            raise TextToSpeechError(f"text exceeds {self.max_chars} characters")
+        fmt = audio_format or self.audio_format
+        if fmt not in AUDIO_CONTENT_TYPES:
+            raise TextToSpeechError(f"unsupported format '{fmt}'")
+
+        self.logger.info("Synthesizing %d characters (%s)", len(text), fmt)
+        options = {"instructions": instructions} if instructions else {}
+        kwargs = {
+            "model": self.model,
+            "voice": voice or self.voice,
+            "input": text,
+            "response_format": fmt,
+            **options,
+        }
+        return kwargs, AUDIO_CONTENT_TYPES[fmt]
+
     def synthesize(
         self,
         text: str,
@@ -85,24 +110,30 @@ class TextToSpeechService:
         Raises:
             TextToSpeechError: If the text is blank or too long, or the format is unsupported.
         """
-        if not text or not text.strip():
-            raise TextToSpeechError("text is empty")
-        if len(text) > self.max_chars:
-            raise TextToSpeechError(f"text exceeds {self.max_chars} characters")
-        fmt = audio_format or self.audio_format
-        if fmt not in AUDIO_CONTENT_TYPES:
-            raise TextToSpeechError(f"unsupported format '{fmt}'")
+        kwargs, content_type = self._request(text, voice, audio_format, instructions)
+        return self.client.audio.speech.create(**kwargs).content, content_type
 
-        self.logger.info("Synthesizing %d characters (%s)", len(text), fmt)
-        options = {"instructions": instructions} if instructions else {}
-        resp = self.client.audio.speech.create(
-            model=self.model,
-            voice=voice or self.voice,
-            input=text,
-            response_format=fmt,
-            **options,
-        )
-        return resp.content, AUDIO_CONTENT_TYPES[fmt]
+    def stream_synthesize(
+        self,
+        text: str,
+        voice: str | None = None,
+        audio_format: str | None = None,
+        instructions: str | None = None,
+        chunk_size: int = 4096,
+    ) -> tuple[Iterator[bytes], str]:
+        """Like `synthesize`, but return the audio as chunks, as OpenAI produces them.
+
+        The first chunk is already received when this returns, so input and upstream errors
+        are raised here and not in the middle of the stream. Same arguments and errors as
+        `synthesize`.
+        """
+        kwargs, content_type = self._request(text, voice, audio_format, instructions)
+
+        def chunks() -> Iterator[bytes]:
+            with self.client.audio.speech.with_streaming_response.create(**kwargs) as response:
+                yield from response.iter_bytes(chunk_size)
+
+        return prime(chunks()), content_type
 
 
 @lru_cache(maxsize=1)

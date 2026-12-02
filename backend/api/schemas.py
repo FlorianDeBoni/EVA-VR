@@ -36,6 +36,10 @@ class SpeechRequest(BaseModel):
     instructions: str | None = Field(
         default=None, description="Optional tone/style hint (gpt-4o-mini-tts only)"
     )
+    stream: bool = Field(
+        default=False,
+        description="Send the audio while it is generated (chunked response) instead of at the end",
+    )
 
 
 class ChatMessage(BaseModel):

@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
+from fastapi.responses import StreamingResponse
 from openai import APIError
 
 from backend.api.schemas import SpeechRequest, TranscriptionResponse
@@ -43,14 +44,23 @@ def transcribe(
     responses={200: {"content": {"audio/*": {}}, "description": "The audio file"}},
 )
 def synthesize(body: SpeechRequest) -> Response:
-    """Forward the text to OpenAI text-to-speech and return the audio bytes."""
+    """Forward the text to OpenAI text-to-speech and return the audio bytes.
+
+    With `stream: true` the audio is sent in chunks while OpenAI generates it, so playback can
+    start before the end. Errors still come as an HTTP status: they are raised before the first
+    byte is sent.
+    """
+    service = get_text_to_speech_service()
+    options = {
+        "voice": body.voice,
+        "audio_format": body.format,
+        "instructions": body.instructions,
+    }
     try:
-        audio, content_type = get_text_to_speech_service().synthesize(
-            body.text,
-            voice=body.voice,
-            audio_format=body.format,
-            instructions=body.instructions,
-        )
+        if body.stream:
+            chunks, content_type = service.stream_synthesize(body.text, **options)
+            return StreamingResponse(chunks, media_type=content_type)
+        audio, content_type = service.synthesize(body.text, **options)
     except TextToSpeechError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except APIError as exc:

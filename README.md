@@ -308,7 +308,7 @@ send a header).
 | `POST /detailed-design/{session_id}/validate` | Accepts a picture of step 4 as the final design without the chat (body `{version}`, default the latest). Same rules as the assistant's tool; `409` with the reason when it cannot be validated yet. Returns the validated `detailed_design`. |
 | `GET /concept/{session_id}/final` | The final picture validated in step 4, shown by the VR page (404 until validated). |
 | `POST /speech/transcribe` | Speech to text (OpenAI proxy). |
-| `POST /speech/synthesize` | Text to speech (OpenAI proxy): JSON `{text, voice?, format?, instructions?}`, returns the audio. |
+| `POST /speech/synthesize` | Text to speech (OpenAI proxy): JSON `{text, voice?, format?, instructions?}`, returns the audio. With `stream: true` the audio is sent in chunks while it is generated. |
 | `GET /health/live`, `/health/ready` | Probes. |
 
 `concept` is `{ reference_count, latest_version, is_validated, references_revision }`: enough for a
