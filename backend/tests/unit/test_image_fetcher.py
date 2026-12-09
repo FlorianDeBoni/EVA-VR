@@ -121,3 +121,14 @@ def test_an_unresolvable_host_is_not_public(monkeypatch):
     monkeypatch.setattr(module.socket, "getaddrinfo", fail)
 
     assert ImageFetcherService._is_public("https://nowhere.invalid/a.png") is False
+
+
+def test_fetch_rejects_images_whose_metadata_declares_an_ai_generator():
+    ai_png = (
+        _image_bytes()[:50] + b"digitalsourcetype trainedAlgorithmicMedia" + _image_bytes()[50:]
+    )
+    service = _service(lambda request: httpx.Response(200, content=ai_png))
+
+    assert service.fetch("https://example.com/ai.png") is None
+    assert ImageFetcherService.has_ai_metadata(b"..Software: Midjourney V6..")
+    assert not ImageFetcherService.has_ai_metadata(_image_bytes())

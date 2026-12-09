@@ -23,10 +23,11 @@ def _result(tool_call_id: str, text: str, concept: ConceptDesign | None = None) 
 
 @tool("search_web_images", args_schema=SearchWebImagesInput)
 def search_web_images(state: dict, tool_call_id: str, query: str, criteria: str = "") -> Command:
-    """Search the web for images of spaces and show the 3 best ones to the user.
+    """Search the web for real photos of spaces and show 3 very different references to the user.
 
-    Finds candidate images for the query, has a vision model rank them against the
-    criteria, downloads the best ones and saves them as 'Reference 1' to 'Reference 3'.
+    Splits the query into 3 deliberately different angles (typology, era, culture, material...)
+    to spark creativity, finds and ranks candidates for each, drops AI-generated images,
+    downloads the best one of each angle and saves them as 'Reference 1' to 'Reference 3'.
     The user sees them right away and you see them in your next message. Calling it again
     replaces the previous references.
     """
@@ -53,7 +54,7 @@ def search_web_images(state: dict, tool_call_id: str, query: str, criteria: str 
     service.replace_reference_images(state["session_id"], images)
     listing = "\n".join(
         f"Reference {i.position}: {i.title or 'untitled'} (score {item.ranked.score:.2f}, "
-        f"{item.ranked.reason})"
+        f"{item.ranked.reason})" + (f" [angle: {item.angle.label}]" if item.angle else "")
         for i, item in zip(images, found, strict=True)
     )
     return _result(

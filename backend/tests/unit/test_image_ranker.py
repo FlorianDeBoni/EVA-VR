@@ -100,3 +100,18 @@ def test_shared_service_is_cached():
 
     image_ranker.get_image_ranker_service.cache_clear()
     assert image_ranker.get_image_ranker_service() is image_ranker.get_image_ranker_service()
+
+
+def test_rank_drops_images_suspected_to_be_ai_generated(monkeypatch):
+    class AILLM(FakeLLM):
+        def _parse(self, *, model, messages, response_format):
+            resp = super()._parse(model=model, messages=messages, response_format=response_format)
+            resp.choices[0].message.parsed.scores[0].ai_likelihood = 0.9
+            return resp
+
+    monkeypatch.setenv("AI_IMAGE_MAX_LIKELIHOOD", "0.5")
+    ranked = ImageRankerService(client=AILLM([0.99, 0.2]), model="m").rank(
+        "q", "c", [_hit(0), _hit(1)]
+    )
+
+    assert [r.hit.image_url for r in ranked] == ["https://img/1.jpg"]

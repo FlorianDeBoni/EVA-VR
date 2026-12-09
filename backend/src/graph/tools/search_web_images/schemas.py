@@ -35,6 +35,33 @@ class ImageScore(BaseModel):
     index: int
     score: float = Field(ge=0, le=1, description="1 = perfect match for the request")
     reason: str = Field(description="One short sentence")
+    ai_likelihood: float = Field(
+        default=0.0,
+        ge=0,
+        le=1,
+        description="Probability that the image is AI-generated or synthetic (0 = real photo)",
+    )
+
+
+class SearchAngle(BaseModel):
+    """One deliberately different direction to look for references in."""
+
+    label: str = Field(
+        description="2-5 words naming the direction, e.g. 'Japanese timber teahouse'"
+    )
+    search_terms: str = Field(
+        description="3-6 concrete keywords for an image search, no 'AI', 'render' or 'concept'"
+    )
+    category: ImageCategory | None = Field(
+        default=None, description="building, interior or installation (None = search them all)"
+    )
+    rationale: str = Field(description="One sentence: how it differs from the other angles")
+
+
+class AnglePlan(BaseModel):
+    """Structured-output schema for the angle planner."""
+
+    angles: list[SearchAngle]
 
 
 class Scores(BaseModel):
@@ -50,6 +77,7 @@ class RankedImage:
     hit: ImageHit
     score: float
     reason: str
+    ai_likelihood: float = 0.0
 
 
 class SearchWebImagesInput(BaseModel):
@@ -71,3 +99,4 @@ class DownloadedImage:
     ranked: RankedImage
     data: bytes
     mime_type: str
+    angle: SearchAngle | None = None

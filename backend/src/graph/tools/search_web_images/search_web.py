@@ -29,6 +29,53 @@ class ImageSearchService:
         ImageCategory.INSTALLATION: ("installation", "art installation", "exhibition", "pavilion"),
     }
 
+    # Hosts that mostly serve AI-generated images: always blocked, on top of BLOCKED_HOSTS.
+    AI_HOSTS: ClassVar[tuple[str, ...]] = (
+        "midjourney.",
+        "lexica.art",
+        "civitai.",
+        "openart.ai",
+        "playground.com",
+        "playgroundai.",
+        "nightcafe.",
+        "artbreeder.",
+        "leonardo.ai",
+        "tensor.art",
+        "pixai.",
+        "prompthero.",
+        "krea.ai",
+        "getimg.ai",
+        "mage.space",
+        "ideogram.ai",
+        "stablediffusionweb.",
+        "dreamstudio.",
+        "pica-ai.",
+        "freepik.",
+        "vecteezy.",
+        "craiyon.",
+        "deepai.org",
+        "wallpaperflare.",
+        "huggingface.co",
+    )
+    # Title/URL words that give away an AI image.
+    AI_TERMS: ClassVar[frozenset[str]] = frozenset(
+        {
+            "ai",
+            "aigenerated",
+            "midjourney",
+            "dalle",
+            "stablediffusion",
+            "sdxl",
+            "firefly",
+            "chatgpt",
+            "genai",
+            "generative",
+            "prompt",
+            "neural",
+            "diffusion",
+        }
+    )
+
     def __init__(
         self,
         *,
@@ -100,10 +147,24 @@ class ImageSearchService:
         except TypeError, ValueError:
             return 0
 
+    def looks_ai_generated(self, result: dict) -> bool:
+        """True when the host, title or URL of a raw ddgs result gives away an AI image."""
+        links = f"{result.get('url', '')} {result.get('image', '')}".lower()
+        if any(host in links for host in self.AI_HOSTS):
+            return True
+        text = f"{result.get('title', '')} {links}".lower()
+        # "ai generated", "ai-generated", "dall-e", "stable diffusion" with their separators
+        squashed = re.sub(r"[^a-z0-9]+", "", text)
+        if any(term in squashed for term in ("aigenerated", "aiart", "dalle", "stablediffusion")):
+            return True
+        return bool(self._tokens(text) & self.AI_TERMS)
+
     def _is_usable(self, result: dict, min_side: int) -> bool:
         if not result.get("image"):
             return False
         if any(host in result.get("url", "") for host in self.blocked_hosts):
+            return False
+        if self.looks_ai_generated(result):
             return False
         width, height = self._dimension(result, "width"), self._dimension(result, "height")
         return min(width, height) >= min_side

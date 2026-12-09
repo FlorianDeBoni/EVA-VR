@@ -24,6 +24,19 @@ class ImageFetcherService:
     """
 
     MAX_REDIRECTS = 3
+    # Provenance tags that generators and editors embed in the file header (IPTC
+    # DigitalSourceType, generator names). A genuine photo never carries them.
+    AI_MARKERS = (
+        b"trainedalgorithmicmedia",
+        b"midjourney",
+        b"stable diffusion",
+        b"dall-e",
+        b"dall\xc2\xb7e",
+        b"adobe firefly",
+        b"made with google ai",
+        b"gpt-image",
+    )
+    HEADER_SCAN_BYTES = 262_144
 
     def __init__(
         self,
@@ -74,11 +87,20 @@ class ImageFetcherService:
                 return bytes(content)
         return None
 
+    @classmethod
+    def has_ai_metadata(cls, raw: bytes) -> bool:
+        """True when the file header (EXIF/XMP/PNG text) declares an AI generator."""
+        header = raw[: cls.HEADER_SCAN_BYTES].lower()
+        return any(marker in header for marker in cls.AI_MARKERS)
+
     def fetch(self, url: str) -> GeneratedImage | None:
         """Return the image at `url` (JPEG, at most `max_side` px), or None if unusable."""
         try:
             raw = self._download(url)
             if raw is None:
+                return None
+            if self.has_ai_metadata(raw):
+                self.logger.info("Skipping %s: its metadata declares an AI generator", url)
                 return None
             with Image.open(io.BytesIO(raw)) as image:
                 image = image.convert("RGB")

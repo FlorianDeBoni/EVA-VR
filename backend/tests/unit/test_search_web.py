@@ -113,3 +113,23 @@ def test_failing_query_is_logged(monkeypatch):
 
     assert service.search(["loft"], [ImageCategory.BUILDING]) == []
     assert len(warnings) == 1
+
+
+def test_ai_generated_images_are_recognized_from_host_and_title():
+    service = ImageSearchService(keyword_weight=1, category_weight=1, blocked_hosts=())
+    ai = [
+        {"url": "https://lexica.art/prompt/1", "title": "House", "image": "https://x/1.jpg"},
+        {"url": "https://a.com/1", "title": "Villa, AI generated", "image": "https://x/1.jpg"},
+        {"url": "https://a.com/1", "title": "Midjourney villa", "image": "https://x/1.jpg"},
+        {"url": "https://a.com/1", "title": "Villa (AI)", "image": "https://x/1.jpg"},
+        {"url": "https://a.com/1", "title": "DALL-E villa", "image": "https://x/1.jpg"},
+    ]
+    real = {
+        "url": "https://archdaily.com/villa",
+        "title": "Villa Savoye",
+        "image": "https://x/2.jpg",
+    }
+
+    assert all(service.looks_ai_generated(r) for r in ai)
+    assert not service.looks_ai_generated(real)
+    assert not service._is_usable({**ai[0], "width": 2000, "height": 2000}, 600)

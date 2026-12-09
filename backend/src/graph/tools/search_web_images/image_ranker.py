@@ -41,6 +41,11 @@ class ImageRankerService:
         return self._model or EnvManager.get_env_variable(EnvKeyName.KEY_GPT_COMPLETION_MODEL)
 
     @property
+    def max_ai_likelihood(self) -> float:
+        """Images the vision model finds at least this likely to be AI-made are dropped."""
+        return float(EnvManager.get_env_variable(EnvKeyName.KEY_AI_IMAGE_MAX_LIKELIHOOD, "0.5"))
+
+    @property
     def batch_size(self) -> int:
         # Thumbnails per vision call: keeps each request small and the scores consistent.
         if self._batch_size is not None:
@@ -61,7 +66,12 @@ class ImageRankerService:
                 "text": (
                     f"Request: {query}\nCriteria: {criteria}\n"
                     f"Score each of the {len(batch)} images from 0 to 1 for relevance. "
-                    "Images are numbered in order, starting at 0."
+                    "Images are numbered in order, starting at 0. "
+                    "Also give ai_likelihood from 0 to 1: how likely each image is AI-generated "
+                    "or synthetic rather than a real photograph. Tell-tale signs: impossible or "
+                    "melting geometry, garbled signs or text, over-smooth plastic surfaces, "
+                    "dreamlike lighting, fantasy compositions, 'concept art' polish. "
+                    "A genuine photograph of a real place scores near 0."
                 ),
             }
         ]
@@ -81,7 +91,12 @@ class ImageRankerService:
         )
         by_index = {s.index: s for s in resp.choices[0].message.parsed.scores}
         return [
-            RankedImage(hit=hit, score=by_index[i].score, reason=by_index[i].reason)
+            RankedImage(
+                hit=hit,
+                score=by_index[i].score,
+                reason=by_index[i].reason,
+                ai_likelihood=getattr(by_index[i], "ai_likelihood", 0.0),
+            )
             for i, hit in enumerate(batch)
             if i in by_index
         ]
@@ -93,7 +108,10 @@ class ImageRankerService:
         candidates: list[ImageHit],
         top_k: int | None = None,
     ) -> list[RankedImage]:
-        """Score candidates against the query and return the best `top_k`, best first."""
+        """Score candidates against the query and return the best `top_k`, best first.
+
+        Candidates the vision model suspects to be AI-generated are dropped.
+        """
         top_k = self.top_k if top_k is None else top_k
         size = self.batch_size
 
@@ -101,6 +119,7 @@ class ImageRankerService:
         for start in range(0, len(candidates), size):
             ranked += self._score_batch(query, criteria, candidates[start : start + size])
 
+        ranked = [r for r in ranked if r.ai_likelihood < self.max_ai_likelihood]
         ranked.sort(key=lambda r: r.score, reverse=True)
         return ranked[:top_k]
 
