@@ -11,6 +11,7 @@ dependencies = [
     "langchain-openai>=1.7.4",
     "langfuse>=5.2.0",
     "langgraph>=1.2.18",
+    "numpy>=2.5.5",
     "openai>=3.41.0",
     "pillow>=13.0.0",
     "psycopg[binary,pool]>=3.3.8",
@@ -45,6 +46,10 @@ target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Notebooks set up sys.path/env before importing, and print long lines.
+"*.ipynb" = ["E402", "E501", "I001"]
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]

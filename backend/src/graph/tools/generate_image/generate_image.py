@@ -5,6 +5,11 @@ from functools import lru_cache
 from openai import OpenAI
 
 from backend.infra.AIClient import AIClient
+from backend.src.graph.tools.generate_image.panorama import (
+    parse_size,
+    to_panorama,
+    with_panorama_rules,
+)
 from backend.src.graph.tools.generate_image.schemas import GeneratedImage, ImageGenerationError
 from backend.src.settings.envManager import EnvKeyName, EnvManager
 from backend.src.settings.LogManager import LogManager
@@ -15,6 +20,11 @@ class ImageGeneratorService:
 
         generator = get_image_generator_service()
         image = generator.generate("a pavilion at dusk")
+
+    Every image is a 360-degree equirectangular panorama (Marble builds 3D scenes from it):
+    the prompt gets the panorama rules, the model draws a 2:1 image (IMAGE_GENERATION_SIZE),
+    and the result is resized to PANORAMA_SIZE (4608x2304) as an RGB PNG with a seamless
+    left/right edge.
 
     Model and past-image limit come from .env.backend (OPENAI_IMAGE_MODEL,
     MAX_PAST_IMAGES) unless passed explicitly. The OpenAI client is created
@@ -48,6 +58,14 @@ class ImageGeneratorService:
             return self._max_past_images
         return int(EnvManager.get_env_variable(EnvKeyName.KEY_MAX_PAST_IMAGES))
 
+    @property
+    def generation_size(self) -> str:
+        return EnvManager.get_env_variable(EnvKeyName.KEY_IMAGE_GENERATION_SIZE, "2048x1024")
+
+    @property
+    def panorama_size(self) -> tuple[int, int]:
+        return parse_size(EnvManager.get_env_variable(EnvKeyName.KEY_PANORAMA_SIZE, "4608x2304"))
+
     def generate(
         self,
         prompt: str,
@@ -61,20 +79,23 @@ class ImageGeneratorService:
         if len(past_images) > self.max_past_images:
             raise ValueError(f"at most {self.max_past_images} past images, got {len(past_images)}")
 
-        self.logger.info("Generating image (%d past images)", len(past_images))
+        prompt = with_panorama_rules(prompt)
+        size = self.generation_size
+        self.logger.info("Generating %s panorama (%d past images)", size, len(past_images))
         if past_images:
             files = []
             for i, img in enumerate(past_images):
                 buffer = io.BytesIO(img.data)
                 buffer.name = f"past_{i}.{img.mime_type.split('/')[-1]}"
                 files.append(buffer)
-            resp = self.client.images.edit(model=self.model, image=files, prompt=prompt)
+            resp = self.client.images.edit(model=self.model, image=files, prompt=prompt, size=size)
         else:
-            resp = self.client.images.generate(model=self.model, prompt=prompt)
+            resp = self.client.images.generate(model=self.model, prompt=prompt, size=size)
 
         if not resp.data or not resp.data[0].b64_json:
             raise ImageGenerationError("OpenAI returned no image for this prompt")
-        return GeneratedImage(base64.b64decode(resp.data[0].b64_json), "image/png")
+        raw = GeneratedImage(base64.b64decode(resp.data[0].b64_json), "image/png")
+        return to_panorama(raw, self.panorama_size)
 
 
 @lru_cache(maxsize=1)

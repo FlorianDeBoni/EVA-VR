@@ -1,18 +1,28 @@
 import base64
+import io
 from types import SimpleNamespace
 
 import pytest
+from PIL import Image
 
 from backend.src.graph.tools.generate_image.generate_image import ImageGeneratorService
 from backend.src.graph.tools.generate_image.schemas import GeneratedImage, ImageGenerationError
 
-PNG = b"\x89PNG fake"
+
+def _png(size=(64, 32), color=(200, 30, 30)):
+    buffer = io.BytesIO()
+    Image.new("RGB", size, color).save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+PNG = _png()
 PNG_B64 = base64.b64encode(PNG).decode()
 
 
 @pytest.fixture(autouse=True)
 def max_past(monkeypatch):
     monkeypatch.setenv("MAX_PAST_IMAGES", "3")
+    monkeypatch.setenv("PANORAMA_SIZE", "128x64")
 
 
 def _gen(client, **kwargs):
@@ -46,8 +56,12 @@ def test_no_past_images_uses_generate():
 
     result = _gen(client).generate("a pavilion")
 
-    assert result == GeneratedImage(PNG, "image/png")
-    assert client.generate_calls == [{"model": "m", "prompt": "a pavilion"}]
+    assert result.mime_type == "image/png"
+    with Image.open(io.BytesIO(result.data)) as image:
+        assert (image.format, image.mode, image.size) == ("PNG", "RGB", (128, 64))
+    call = client.generate_calls[0]
+    assert call["model"] == "m" and call["size"] == "2048x1024"
+    assert "equirectangular" in call["prompt"] and call["prompt"].endswith("a pavilion")
     assert client.edit_calls == []
 
 
@@ -58,7 +72,7 @@ def test_past_images_use_edit_with_prompt():
     _gen(client).generate("make it dusk", past)
 
     call = client.edit_calls[0]
-    assert call["prompt"] == "make it dusk"
+    assert call["prompt"].endswith("make it dusk") and call["size"] == "2048x1024"
     assert [f.read() for f in call["image"]] == [b"old1", b"old2"]
     assert client.generate_calls == []
 
@@ -98,3 +112,18 @@ def test_shared_service_is_cached():
 
     module.get_image_generator_service.cache_clear()
     assert module.get_image_generator_service() is module.get_image_generator_service()
+
+
+def test_a_model_answer_that_is_not_2_to_1_is_rejected():
+    client = FakeOpenAI(_response(base64.b64encode(_png((96, 64))).decode()))
+
+    with pytest.raises(ImageGenerationError, match="not a 2:1"):
+        _gen(client).generate("p")
+
+
+def test_sizes_come_from_env(monkeypatch):
+    monkeypatch.setenv("IMAGE_GENERATION_SIZE", "1024x512")
+    monkeypatch.setenv("PANORAMA_SIZE", "4608x2304")
+    generator = _gen(FakeOpenAI())
+
+    assert (generator.generation_size, generator.panorama_size) == ("1024x512", (4608, 2304))

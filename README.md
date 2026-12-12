@@ -87,12 +87,20 @@ steps. **Prompt:** `concept_design`. **Code:** `backend/src/graph/subgraphs/conc
 
 **Phase 1: reference images**
 
-- On entry, if no references exist, the assistant's first action is `search_web_images`. It builds
-  `query` (3 to 6 English keywords) and `criteria` (what a good reference looks like) from the
-  step-1 information: kind of users, headcount, task, goal, must-have features.
-- The tool searches the web, has a vision model **rank** the candidates against the criteria,
-  downloads the best ones (skipping dead links and non-images) and keeps **3**. They are saved as
-  *Reference 1 to 3*, base64, in `concept_reference_images`. Calling the tool again replaces them.
+- On entry, if no references exist, the assistant's first action is `search_web_images`. The tool
+  takes **no argument**: the references are random on purpose, to trigger unexpected associations,
+  and never depend on the step-1 answers.
+- A planner draws one random seed word from a pool per kind (`seeds.py`): a **building**, an
+  **area** (a place that is not a building) and a **concept** (a phenomenon, craft, material or
+  idea), and has the model turn each into a precise, photographable subject, with nothing in
+  common between the three. Each subject is searched on the web and ranked by a vision model; the
+  best usable image of each is downloaded (dead links and non-images are skipped, the runners-up
+  fill any gap), giving **3** references with distinct sources.
+- **No AI-generated images**: known AI sites and AI keywords in titles are blocked, the vision
+  model scores an `ai_likelihood` (dropped from `AI_IMAGE_MAX_LIKELIHOOD`), and files whose
+  metadata declares an AI generator are rejected.
+- They are saved as *Reference 1 to 3*, base64, in `concept_reference_images`. Calling the tool
+  again draws three new random subjects and replaces them.
 - Downloads are untrusted: only public http(s) hosts (redirects checked), a size cap, and the bytes
   must decode as an image. Each image is normalized to a JPEG of at most 1024 px.
 - The assistant thanks the user, announces the move to the design of the room, and asks **which

@@ -133,3 +133,14 @@ def test_ai_generated_images_are_recognized_from_host_and_title():
     assert all(service.looks_ai_generated(r) for r in ai)
     assert not service.looks_ai_generated(real)
     assert not service._is_usable({**ai[0], "width": 2000, "height": 2000}, 600)
+
+
+def test_random_inspiration_kinds_build_queries_without_architecture_words():
+    service = ImageSearchService(keyword_weight=1, category_weight=1, blocked_hosts=())
+
+    queries = dict(
+        service.build_queries(["tide", "pools"], [ImageCategory.CONCEPT, ImageCategory.AREA])
+    )
+
+    assert queries[ImageCategory.CONCEPT] == "tide pools photography"
+    assert queries[ImageCategory.AREA] == "tide pools landscape photography"

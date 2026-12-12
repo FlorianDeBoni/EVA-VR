@@ -22,16 +22,16 @@ def _result(tool_call_id: str, text: str, concept: ConceptDesign | None = None) 
 
 
 @tool("search_web_images", args_schema=SearchWebImagesInput)
-def search_web_images(state: dict, tool_call_id: str, query: str, criteria: str = "") -> Command:
-    """Search the web for real photos of spaces and show 3 very different references to the user.
+def search_web_images(state: dict, tool_call_id: str) -> Command:
+    """Show 3 random reference photos to spark associations: a building, an area, a concept.
 
-    Splits the query into 3 deliberately different angles (typology, era, culture, material...)
-    to spark creativity, finds and ranks candidates for each, drops AI-generated images,
-    downloads the best one of each angle and saves them as 'Reference 1' to 'Reference 3'.
-    The user sees them right away and you see them in your next message. Calling it again
-    replaces the previous references.
+    Takes no argument: the 3 subjects are drawn at random and deliberately unrelated to the
+    project and to the user's answers, to widen creativity. Only real photographs (no
+    AI-generated images) are kept, saved as 'Reference 1' to 'Reference 3'. The user sees them
+    right away and you see them in your next message. Calling it again draws 3 new random
+    subjects and replaces the previous references.
     """
-    found = get_web_image_finder_service().download(query, criteria, REFERENCE_COUNT)
+    found = get_web_image_finder_service().download(REFERENCE_COUNT)
     images = [
         ReferenceImage(
             position=position,
@@ -47,14 +47,15 @@ def search_web_images(state: dict, tool_call_id: str, query: str, criteria: str 
     if not images:
         return _result(
             tool_call_id,
-            "No usable image found for this query. Try again with different keywords.",
+            "No usable image found this time. Call the tool again to draw new random subjects.",
         )
 
     service = get_concept_design_service()
     service.replace_reference_images(state["session_id"], images)
     listing = "\n".join(
         f"Reference {i.position}: {i.title or 'untitled'} (score {item.ranked.score:.2f}, "
-        f"{item.ranked.reason})" + (f" [angle: {item.angle.label}]" if item.angle else "")
+        f"{item.ranked.reason})"
+        + (f" [{item.angle.category}: {item.angle.label}]" if item.angle else "")
         for i, item in zip(images, found, strict=True)
     )
     return _result(

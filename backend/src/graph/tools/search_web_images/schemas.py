@@ -13,6 +13,9 @@ class ImageCategory(StrEnum):
     BUILDING = "building"
     INTERIOR = "interior"
     INSTALLATION = "installation"
+    # Random-inspiration kinds: a place that is not a building, and a non-spatial idea.
+    AREA = "area"
+    CONCEPT = "concept"
 
 
 @dataclass(frozen=True)
@@ -53,7 +56,7 @@ class SearchAngle(BaseModel):
         description="3-6 concrete keywords for an image search, no 'AI', 'render' or 'concept'"
     )
     category: ImageCategory | None = Field(
-        default=None, description="building, interior or installation (None = search them all)"
+        default=None, description="Kind of subject; the planner sets it from the slot"
     )
     rationale: str = Field(description="One sentence: how it differs from the other angles")
 
@@ -81,12 +84,8 @@ class RankedImage:
 
 
 class SearchWebImagesInput(BaseModel):
-    """Arguments the agent provides when calling the tool."""
+    """The tool takes nothing from the model: the references are random on purpose."""
 
-    query: str = Field(min_length=1, description="Keywords, e.g. 'brutalist concrete library'")
-    criteria: str = Field(
-        default="", description="What a good image looks like, e.g. 'interior view, no people'"
-    )
     # Injected by the graph, hidden from the model.
     state: Annotated[dict, InjectedState]
     tool_call_id: Annotated[str, InjectedToolCallId]

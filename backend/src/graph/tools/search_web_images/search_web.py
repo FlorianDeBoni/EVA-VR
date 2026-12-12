@@ -27,7 +27,15 @@ class ImageSearchService:
         ImageCategory.BUILDING: ("architecture", "building", "facade", "exterior"),
         ImageCategory.INTERIOR: ("interior", "interior design", "room", "inside"),
         ImageCategory.INSTALLATION: ("installation", "art installation", "exhibition", "pavilion"),
+        ImageCategory.AREA: ("landscape", "place", "aerial view", "scenery"),
+        ImageCategory.CONCEPT: ("", "close up", "detail", "texture"),
     }
+    # What `search` looks through when no category is given (the architectural ones).
+    DEFAULT_CATEGORIES: ClassVar[tuple[ImageCategory, ...]] = (
+        ImageCategory.BUILDING,
+        ImageCategory.INTERIOR,
+        ImageCategory.INSTALLATION,
+    )
 
     # Hosts that mostly serve AI-generated images: always blocked, on top of BLOCKED_HOSTS.
     AI_HOSTS: ClassVar[tuple[str, ...]] = (
@@ -124,7 +132,10 @@ class ImageSearchService:
     ) -> list[tuple[ImageCategory, str]]:
         """Combine the keywords with each category's main term into search queries."""
         base = " ".join(keywords).strip()
-        return [(cat, f"{base} {self.CATEGORY_TERMS[cat][0]} photography") for cat in categories]
+        return [
+            (cat, f"{base} {self.CATEGORY_TERMS[cat][0]} photography".replace("  ", " "))
+            for cat in categories
+        ]
 
     @staticmethod
     def _tokens(text: str) -> set[str]:
@@ -135,7 +146,7 @@ class ImageSearchService:
         haystack = self._tokens(f"{result.get('title', '')} {result.get('url', '')}")
         keyword_hits = sum(1 for kw in keywords for tok in self._tokens(kw) if tok in haystack)
         category_hits = sum(
-            1 for term in self.CATEGORY_TERMS[category] if self._tokens(term) <= haystack
+            1 for term in self.CATEGORY_TERMS[category] if term and self._tokens(term) <= haystack
         )
         return keyword_hits * self.keyword_weight + category_hits * self.category_weight
 
@@ -191,7 +202,7 @@ class ImageSearchService:
         min_side = self.min_side if min_side is None else min_side
         min_score = self.min_score if min_score is None else min_score
 
-        categories = categories or list(ImageCategory)
+        categories = categories or list(self.DEFAULT_CATEGORIES)
         ddgs = self._ddgs or DDGS()
         best: dict[str, ImageHit] = {}
 

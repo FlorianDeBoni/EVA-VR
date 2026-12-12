@@ -29,20 +29,22 @@ class WebImageFinderService:
     """Search, rank and (optionally) download web images: the one entry point for the tools.
 
         finder = get_web_image_finder_service()
-        ranked = finder.search("modern museum", "interior view")        # URLs only
-        files = finder.download("modern museum", "interior view", 3)    # 3 different files
+        ranked = finder.search("modern museum", "interior view")   # URLs only
+        files = finder.download(3)                                 # 3 random, unrelated files
 
-    `search` finds candidates and has a vision model rank them (one search, one angle).
-    `download` is the creative one: a planner splits the brief into `count` deliberately
-    different angles, each angle is searched and ranked on its own, and the best usable
-    image of each is kept, so the references do not look alike. Links that are dead, not
-    images or suspected to be AI-generated are skipped. If an angle comes back empty, the
-    runners-up of the other angles fill the gap.
+    `search` finds candidates and has a vision model rank them (one query).
+    `download` is the creative one: the planner draws `count` random, unrelated subjects (a
+    building, an area, a concept) that do not depend on any project, each is searched and
+    ranked on its own, and the best usable image of each is kept. Links that are dead, not
+    images or suspected to be AI-generated are skipped. If a subject comes back empty, the
+    runners-up of the others fill the gap.
     The underlying services are created lazily; pass them to replace them (tests).
     """
 
     # Candidates ranked per image wanted, to absorb the downloads that fail.
     POOL_FACTOR = 3
+    # Random references are ranked against this, not against a project.
+    CRITERIA = "a genuine, sharp, striking photograph that clearly shows the subject"
 
     def __init__(
         self,
@@ -89,7 +91,7 @@ class WebImageFinderService:
         self, angle: SearchAngle, criteria: str, top_k: int | None = None
     ) -> list[RankedImage]:
         """Return the best AI-free images for one angle, best first."""
-        categories = [angle.category] if angle.category else None
+        categories = [angle.category] if angle.category else None  # None: the architectural ones
         candidates = self.search_service.search(
             keywords=angle.search_terms.split(), categories=categories
         )
@@ -105,9 +107,10 @@ class WebImageFinderService:
             return None
         return DownloadedImage(ranked, image.data, image.mime_type, angle)
 
-    def download(self, query: str, criteria: str, count: int) -> list[DownloadedImage]:
-        """Return up to `count` clearly different images, one per angle (fewer if unusable)."""
-        angles = self.planner.plan(query, criteria, count)[:count]
+    def download(self, count: int = 3) -> list[DownloadedImage]:
+        """Return up to `count` random, unrelated images, one per subject (fewer if unusable)."""
+        criteria = self.CRITERIA
+        angles = self.planner.plan(count)[:count]
         pool = self.POOL_FACTOR
         with ThreadPoolExecutor(max_workers=len(angles)) as executor:
             per_angle = list(executor.map(lambda a: self.rank_angle(a, criteria, pool), angles))

@@ -27,8 +27,8 @@ class FakeFinder:
         self.count = count
         self.seen = None
 
-    def download(self, query, criteria, count):
-        self.seen = (query, criteria, count)
+    def download(self, count):
+        self.seen = count
         return [
             DownloadedImage(_ranked(n), f"file{n}".encode(), "image/jpeg")
             for n in range(1, self.count + 1)
@@ -64,19 +64,17 @@ def _state():
     return {"session_id": uuid4(), "concept_design": NOTHING}
 
 
-def test_tool_schema_exposes_only_query_and_criteria_to_the_model():
+def test_tool_schema_exposes_nothing_to_the_model_so_the_references_stay_random():
     props = search_web_images.tool_call_schema.model_json_schema()["properties"]
-    assert set(props) == {"query", "criteria"}
+    assert set(props) == set()
 
 
 def test_tool_ranks_downloads_and_stores_three_references_as_base64(finder, service):
     state = _state()
 
-    command = search_web_images.func(
-        state=state, tool_call_id="c1", query="creative studio", criteria="interior"
-    )
+    command = search_web_images.func(state=state, tool_call_id="c1")
 
-    assert finder.seen == ("creative studio", "interior", 3)
+    assert finder.seen == 3
     session_id, images = service.stored
     assert session_id == state["session_id"]
     assert [i.position for i in images] == [1, 2, 3]
@@ -92,8 +90,8 @@ def test_tool_ranks_downloads_and_stores_three_references_as_base64(finder, serv
 def test_tool_reports_when_nothing_is_usable(finder, service):
     finder.count = 0
 
-    command = search_web_images.func(state=_state(), tool_call_id="c1", query="x")
+    command = search_web_images.func(state=_state(), tool_call_id="c1")
 
     assert service.stored is None
     assert "concept_design" not in command.update
-    assert "different keywords" in command.update["messages"][0].content
+    assert "new random subjects" in command.update["messages"][0].content
