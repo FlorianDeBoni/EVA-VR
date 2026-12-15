@@ -7,6 +7,10 @@ services:
     # Not exposed on the host: only Caddy reaches it.
     ports: !reset []
     networks: [default, caddy]
+    # Docker sets HOSTNAME to the container id and Next.js binds to it: with two networks it listens on
+    # one IP only, so the Caddy network got "connection refused". Listen on every interface.
+    environment:
+      HOSTNAME: "0.0.0.0"
 
 networks:
   caddy:
