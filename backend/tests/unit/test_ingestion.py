@@ -201,3 +201,11 @@ def test_embedding_service_model_comes_from_env_with_a_default(monkeypatch):
     assert EmbeddingService(client=FakeOpenAI()).model == "text-embedding-3-large"
     monkeypatch.setenv("OPENAI_EMBEDDING_MODEL", "custom")
     assert EmbeddingService(client=FakeOpenAI()).model == "custom"
+
+
+@pytest.mark.parametrize("model", ["text-embedding-3-small", "text-embedding-ada-002"])
+def test_embedding_service_refuses_a_model_too_small_for_the_column(model):
+    client = FakeOpenAI()
+    with pytest.raises(EmbeddingError, match="text-embedding-3-large"):
+        EmbeddingService(client=client, model=model).embed(["a"])
+    assert client.calls == []

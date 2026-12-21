@@ -13,6 +13,8 @@ DIMENSIONS = 3072
 # The models read 8191 tokens at most; a text is cut to this many characters (about 5000 tokens
 # of English) so that one very dense page cannot fail a whole batch.
 MAX_CHARS = 20000
+# The models whose vector is shorter than DIMENSIONS (the others can be reduced to any size).
+MAX_DIMENSIONS = {"text-embedding-3-small": 1536, "text-embedding-ada-002": 1536}
 
 
 class EmbeddingService:
@@ -44,8 +46,15 @@ class EmbeddingService:
     def embed(self, texts: list[str]) -> list[list[float]]:
         """Embed `texts`, one vector of DIMENSIONS floats each.
 
-        Raises EmbeddingError when there is no text, or when one is blank.
+        Raises EmbeddingError when there is no text, when one is blank, or when the model
+        cannot give DIMENSIONS floats.
         """
+        limit = MAX_DIMENSIONS.get(self.model, DIMENSIONS)
+        if limit < DIMENSIONS:
+            raise EmbeddingError(
+                f"{self.model} gives at most {limit} dimensions but doc.embedding needs "
+                f"{DIMENSIONS}: set OPENAI_EMBEDDING_MODEL to text-embedding-3-large"
+            )
         if not texts:
             raise EmbeddingError("no text to embed")
         if any(not text or not text.strip() for text in texts):
