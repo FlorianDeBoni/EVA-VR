@@ -1,4 +1,4 @@
-from backend.scripts import seed_prompts
+from scripts import seed_prompts
 
 
 class FakePromptService:

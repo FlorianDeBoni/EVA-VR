@@ -31,19 +31,36 @@ CREATE INDEX IF NOT EXISTS chunk_doc_page_idx ON doc.chunk (doc_id, numpage);
 
 -- One row per chunk and embedding model, so a model can be replaced without losing the chunks
 -- (re-embed, compare, then drop the old rows). The dimension is fixed by the column type:
--- 1536 = OpenAI text-embedding-3-small. Another size means another column or table.
+-- 3072 = OpenAI text-embedding-3-large. Another size means another column or table.
 CREATE TABLE IF NOT EXISTS doc.embedding (
     id          UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     chunk_id    UUID        NOT NULL REFERENCES doc.chunk(id) ON DELETE CASCADE,
     model       TEXT        NOT NULL,
-    vector      vector(1536) NOT NULL,
+    vector      vector(3072) NOT NULL,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (chunk_id, model)
 );
 
--- Approximate nearest neighbours by cosine distance (`vector <=> query`).
-CREATE INDEX IF NOT EXISTS embedding_vector_idx
-    ON doc.embedding USING hnsw (vector vector_cosine_ops);
+-- A database created when the column was vector(1536) is upgraded here. A vector cannot be
+-- converted to another size, so its embeddings are dropped: `task ingest:documents` makes them
+-- again. The view that reads the column is dropped first, and created again below.
+DO $$
+BEGIN
+    IF (SELECT atttypmod FROM pg_attribute
+        WHERE attrelid = 'doc.embedding'::regclass AND attname = 'vector') <> 3072 THEN
+        DROP VIEW IF EXISTS doc.embedded_chunk;
+        DROP INDEX IF EXISTS doc.embedding_vector_idx;
+        DELETE FROM doc.embedding;
+        ALTER TABLE doc.embedding ALTER COLUMN vector TYPE vector(3072);
+    END IF;
+END $$;
+
+-- No ANN index: pgvector indexes (HNSW, IVFFlat) stop at 2000 dimensions for `vector`, and the
+-- corpus is small (about 1500 chunks), so an exact search (`ORDER BY vector <=> query`) is fast.
+-- For a much larger corpus, index a half-precision copy:
+--   CREATE INDEX ON doc.embedding USING hnsw ((vector::halfvec(3072)) halfvec_cosine_ops);
+-- and order by `vector::halfvec(3072) <=> query::halfvec(3072)`.
+DROP INDEX IF EXISTS doc.embedding_vector_idx;
 
 -- A chunk with its source: what the search tool returns and shows as a citation.
 CREATE OR REPLACE VIEW doc.chunk_source AS

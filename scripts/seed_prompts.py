@@ -1,6 +1,6 @@
 """Publish a folder of markdown prompts to Langfuse: `task seed:prompts`.
 
-Usage: python -m backend.scripts.seed_prompts <prompts_dir>
+Usage: python -m scripts.seed_prompts <prompts_dir>   (from the repository root)
 """
 
 import sys

@@ -32,3 +32,7 @@ class DetailedDesignNotFoundError(LookupError):
 
 class DetailedImageOutdatedError(ValueError):
     """The detailed design was changed after the picture, so the picture no longer shows it."""
+
+
+class EmbeddingError(ValueError):
+    """The texts cannot be embedded (none, or an empty one)."""

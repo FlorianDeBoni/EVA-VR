@@ -24,4 +24,4 @@ frontend/coverage/
 # keep the standalone test notebooks
 !backend/notebooks/*.ipynb
 
-backend/src/rag/documents/*.pdf
+backend/ingestion/documents/*.pdf
