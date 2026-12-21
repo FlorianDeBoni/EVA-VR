@@ -23,11 +23,12 @@ from backend.src.graph.tools.concept_design.schemas import (
 )
 from backend.src.graph.tools.concept_design.tool import validate_concept
 from backend.src.graph.tools.generate_image.tool import generate_image
+from backend.src.graph.tools.search_research.tool import search_research
 from backend.src.graph.tools.search_web_images.tool import search_web_images
 from backend.src.settings.envManager import EnvKeyName, EnvManager
 from backend.src.settings.LogManager import LogManager
 
-TOOLS = [search_web_images, generate_image, validate_concept]
+TOOLS = [search_web_images, generate_image, validate_concept, search_research]
 
 
 class ConceptDesignGraph:

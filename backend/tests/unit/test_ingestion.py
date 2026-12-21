@@ -4,11 +4,11 @@ from uuid import uuid4
 import pytest
 
 from backend.ingestion.orchestrator import IngestionOrchestrator, IngestionReport
-from backend.ingestion.store import IngestionStore, _vector
+from backend.ingestion.store import IngestionStore
 from backend.ingestion.tasks.chunk_documents import ChunkDocumentsTask, clean
 from backend.ingestion.tasks.embed_chunks import EmbedChunksTask
 from backend.ingestion.tasks.list_documents import ListDocumentsTask
-from backend.services.embeddingService import DIMENSIONS, EmbeddingService
+from backend.services.embeddingService import DIMENSIONS, EmbeddingService, vector_literal
 from backend.services.errors import EmbeddingError
 
 
@@ -153,7 +153,7 @@ def test_orchestrator_runs_each_task_on_all_documents_before_the_next():
 
 
 def test_vector_is_written_in_pgvector_text_form():
-    assert _vector([0.5, 1.0, -2.0]) == "[0.5,1.0,-2.0]"
+    assert vector_literal([0.5, 1.0, -2.0]) == "[0.5,1.0,-2.0]"
 
 
 def test_store_creates_its_client_lazily(monkeypatch):

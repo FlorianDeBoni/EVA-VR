@@ -24,11 +24,12 @@ from backend.src.graph.tools.detailed_design.tool import (
     validate_detailed_design,
 )
 from backend.src.graph.tools.generate_image.tool import generate_image
+from backend.src.graph.tools.search_research.tool import search_research
 from backend.src.graph.tools.spatial_design.schemas import SpatialDesign
 from backend.src.settings.envManager import EnvKeyName, EnvManager
 from backend.src.settings.LogManager import LogManager
 
-TOOLS = [update_detailed_design, generate_image, validate_detailed_design]
+TOOLS = [update_detailed_design, generate_image, validate_detailed_design, search_research]
 
 
 class DetailedDesignGraph:

@@ -1,11 +1,7 @@
 from uuid import UUID
 
 from backend.infra.databaseClient import DatabaseClient
-
-
-def _vector(values: list[float]) -> str:
-    """The text form pgvector reads: '[0.1,0.2,...]' (cast with ::vector)."""
-    return "[" + ",".join(map(str, values)) + "]"
+from backend.services.embeddingService import vector_literal
 
 
 class IngestionStore:
@@ -77,5 +73,5 @@ class IngestionStore:
                 conn.execute(
                     "INSERT INTO doc.embedding (chunk_id, model, vector)"
                     " VALUES (%s, %s, %s::vector) ON CONFLICT (chunk_id, model) DO NOTHING",
-                    (chunk_id, model, _vector(vector)),
+                    (chunk_id, model, vector_literal(vector)),
                 )

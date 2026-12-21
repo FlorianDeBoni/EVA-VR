@@ -16,8 +16,11 @@ from backend.src.graph.tools.gather_information.tool import (
     update_information,
     validate_information,
 )
+from backend.src.graph.tools.search_research.tool import search_research
 from backend.src.settings.envManager import EnvKeyName, EnvManager
 from backend.src.settings.LogManager import LogManager
+
+TOOLS = [update_information, validate_information, search_research]
 
 
 class InformationGatheringGraph:
@@ -68,9 +71,7 @@ class InformationGatheringGraph:
             )
             # One tool call per model step: parallel calls would each rewrite the whole row
             # from the same stale state (lost update) and conflict on the `information` key.
-            self._bound_llm = llm.bind_tools(
-                [update_information, validate_information], parallel_tool_calls=False
-            )
+            self._bound_llm = llm.bind_tools(TOOLS, parallel_tool_calls=False)
         return self._bound_llm
 
     def agent_node(self, state: GraphState) -> dict:
@@ -95,7 +96,7 @@ class InformationGatheringGraph:
         """
         builder = StateGraph(GraphState)
         builder.add_node("agent", self.agent_node)
-        builder.add_node("tools", ToolNode([update_information, validate_information]))
+        builder.add_node("tools", ToolNode(TOOLS))
         builder.add_edge(START, "agent")
         builder.add_conditional_edges("agent", tools_condition, {"tools": "tools", END: END})
         builder.add_conditional_edges("tools", self.after_tools, {"agent": "agent", END: END})

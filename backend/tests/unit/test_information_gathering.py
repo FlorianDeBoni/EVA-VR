@@ -133,7 +133,7 @@ def test_agent_records_information_then_asks_the_next_question(database):
 
     result, session_id = _run(llm, EMPTY, "We are 5 architects")
 
-    assert llm.bound_tools == ["update_information", "validate_information"]
+    assert llm.bound_tools == ["update_information", "validate_information", "search_research"]
     # Parallel tool calls would lose updates (stale full-row writes), so they are disabled.
     assert llm.bind_kwargs == {"parallel_tool_calls": False}
     assert result["messages"][-1].content == "What will you create in the room?"

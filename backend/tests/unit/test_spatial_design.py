@@ -286,7 +286,12 @@ def test_agent_has_the_tools_to_draw_and_no_web_search(service):
 
     run(llm)
 
-    assert llm.bound_tools == ["update_spatial_design", "generate_image", "validate_spatial_design"]
+    assert llm.bound_tools == [
+        "update_spatial_design",
+        "generate_image",
+        "validate_spatial_design",
+        "search_research",
+    ]
     assert llm.bind_kwargs == {"parallel_tool_calls": False}
 
 

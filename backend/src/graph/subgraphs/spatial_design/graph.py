@@ -19,6 +19,7 @@ from backend.src.graph.state import GraphState
 from backend.src.graph.steps import Step
 from backend.src.graph.tools.concept_design.schemas import ConceptImage
 from backend.src.graph.tools.generate_image.tool import generate_image
+from backend.src.graph.tools.search_research.tool import search_research
 from backend.src.graph.tools.spatial_design.schemas import SpatialDesign
 from backend.src.graph.tools.spatial_design.tool import (
     update_spatial_design,
@@ -27,7 +28,7 @@ from backend.src.graph.tools.spatial_design.tool import (
 from backend.src.settings.envManager import EnvKeyName, EnvManager
 from backend.src.settings.LogManager import LogManager
 
-TOOLS = [update_spatial_design, generate_image, validate_spatial_design]
+TOOLS = [update_spatial_design, generate_image, validate_spatial_design, search_research]
 
 
 class SpatialDesignGraph:

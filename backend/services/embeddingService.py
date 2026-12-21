@@ -17,6 +17,11 @@ MAX_CHARS = 20000
 MAX_DIMENSIONS = {"text-embedding-3-small": 1536, "text-embedding-ada-002": 1536}
 
 
+def vector_literal(values: list[float]) -> str:
+    """The text form pgvector reads: '[0.1,0.2,...]' (cast it with ::vector in SQL)."""
+    return "[" + ",".join(map(str, values)) + "]"
+
+
 class EmbeddingService:
     """Turns texts into vectors with OpenAI.
 

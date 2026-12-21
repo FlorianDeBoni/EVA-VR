@@ -277,6 +277,7 @@ def test_agent_has_the_tools_to_detail_draw_and_validate(service):
         "update_detailed_design",
         "generate_image",
         "validate_detailed_design",
+        "search_research",
     ]
     assert llm.bind_kwargs == {"parallel_tool_calls": False}
 
