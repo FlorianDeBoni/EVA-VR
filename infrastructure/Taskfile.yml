@@ -61,7 +61,7 @@ tasks:
   ingest:documents:
     desc: "Fill the doc schema from backend/ingestion/documents: list the PDFs, cut them into pages, embed the pages with OpenAI (needs the database, see dev:database). Safe to re-run: only what is missing is done"
     cmds:
-      - "{{.BACKEND_COMPOSE}} run --rm --no-deps -v ../scripts:/app/scripts:ro backend python -m scripts.ingest_documents"
+      - "{{.BACKEND_COMPOSE}} run --build --rm --no-deps -v ../scripts:/app/scripts:ro backend python -m scripts.ingest_documents"
   dev:langfuse:
     desc: Start the local Langfuse service (UI at LANGFUSE_URL, see .env.infrastructure)
     cmds:
