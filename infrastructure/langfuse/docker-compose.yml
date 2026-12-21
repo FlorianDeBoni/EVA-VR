@@ -68,7 +68,9 @@ services:
       - langfuse_clickhouse_data:/var/lib/clickhouse
       - langfuse_clickhouse_logs:/var/log/clickhouse-server
     healthcheck:
-      test: wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1
+      # Exec form, no shell: recent images of clickhouse-server have neither sh nor wget.
+      # clickhouse-client reads CLICKHOUSE_USER / CLICKHOUSE_PASSWORD from the environment.
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
       interval: 5s
       timeout: 5s
       retries: 10
