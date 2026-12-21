@@ -5,7 +5,7 @@ name: eva-vr-database
 
 services:
   postgres:
-    image: postgres:17
+    image: pgvector/pgvector:pg17  # Postgres 17 + the pgvector extension (needed by init/007)
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?}
