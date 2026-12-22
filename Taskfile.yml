@@ -14,12 +14,13 @@ includes:
 
 tasks:
   deploy:start:
-    desc: DEPLOY mode - Langfuse, database, seed the prompts, then backend and frontend in Docker behind Caddy (/eva-vr); needs the Caddy network
+    desc: DEPLOY mode - Langfuse, database, seed the prompts and model prices, then backend and frontend in Docker behind Caddy (/eva-vr); needs the Caddy network
     cmds:
       - task: stop:frontend # a frontend left from a local run would hold its port
       - task: dev:langfuse:deploy
       - task: deploy:prepare
       - task: seed:prompts
+      - task: seed:models
       - task: dev:deploy
   deploy:start:external-langfuse:
     desc: DEPLOY mode with an online Langfuse - database, then backend and frontend in Docker behind Caddy; no local Langfuse, LANGFUSE_HOST and keys come from backend/.env.backend, prompts are not seeded (task seed:prompts:external-langfuse)
@@ -44,12 +45,13 @@ tasks:
       - task: docker:stop
       - task: deploy:start
   local:start:
-    desc: LOCAL mode - Langfuse, database, seed the prompts, backend in Docker (auto-reload), then the frontend dev server (Ctrl+C stops the frontend only)
+    desc: LOCAL mode - Langfuse, database, seed the prompts and model prices, backend in Docker (auto-reload), then the frontend dev server (Ctrl+C stops the frontend only)
     cmds:
       - task: stop:frontend
       - task: dev:langfuse
       - task: local:prepare
       - task: seed:prompts:local
+      - task: seed:models:local
       - task: dev:backend
       - task: dev:frontend
   local:prepare:

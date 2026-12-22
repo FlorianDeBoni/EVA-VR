@@ -3,6 +3,7 @@ from functools import lru_cache
 from openai import OpenAI
 
 from backend.infra.AIClient import AIClient
+from backend.infra.tracing import generation, usage_details
 from backend.src.graph.tools.search_web_images.schemas import ImageHit, RankedImage, Scores
 from backend.src.settings.envManager import EnvKeyName, EnvManager
 
@@ -84,11 +85,15 @@ class ImageRankerService:
                 }
             )
 
-        resp = self.client.beta.chat.completions.parse(
-            model=self.model,
-            messages=[{"role": "user", "content": content}],
-            response_format=Scores,
-        )
+        messages = [{"role": "user", "content": content}]
+        with generation("image-ranker", model=self.model, input=messages) as span:
+            resp = self.client.beta.chat.completions.parse(
+                model=self.model, messages=messages, response_format=Scores
+            )
+            span.update(
+                output=resp.choices[0].message.parsed,
+                usage_details=usage_details(getattr(resp, "usage", None)),
+            )
         by_index = {s.index: s for s in resp.choices[0].message.parsed.scores}
         return [
             RankedImage(

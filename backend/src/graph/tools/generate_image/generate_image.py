@@ -5,6 +5,7 @@ from functools import lru_cache
 from openai import OpenAI
 
 from backend.infra.AIClient import AIClient
+from backend.infra.tracing import generation, usage_details
 from backend.src.graph.tools.generate_image.panorama import (
     parse_size,
     to_panorama,
@@ -88,9 +89,18 @@ class ImageGeneratorService:
                 buffer = io.BytesIO(img.data)
                 buffer.name = f"past_{i}.{img.mime_type.split('/')[-1]}"
                 files.append(buffer)
-            resp = self.client.images.edit(model=self.model, image=files, prompt=prompt, size=size)
+            name = "image-edit"
         else:
-            resp = self.client.images.generate(model=self.model, prompt=prompt, size=size)
+            name = "image-generate"
+        metadata = {"size": size, "past_images": len(past_images)}
+        with generation(name, model=self.model, input=prompt, metadata=metadata) as span:
+            if past_images:
+                resp = self.client.images.edit(
+                    model=self.model, image=files, prompt=prompt, size=size
+                )
+            else:
+                resp = self.client.images.generate(model=self.model, prompt=prompt, size=size)
+            span.update(usage_details=usage_details(getattr(resp, "usage", None)))
 
         if not resp.data or not resp.data[0].b64_json:
             raise ImageGenerationError("OpenAI returned no image for this prompt")

@@ -258,9 +258,11 @@ def test_shared_main_graph_is_cached():
 class FakeGraph:
     def __init__(self):
         self.seen = None
+        self.config = None
 
-    def invoke(self, state):
+    def invoke(self, state, config=None):
         self.seen = state
+        self.config = config
         return {**state, "messages": [*state["messages"], AIMessage(content="reply")]}
 
 
@@ -278,6 +280,28 @@ def test_run_passes_the_state_to_the_main_graph():
 
     assert graph.seen is state
     assert result["messages"][-1].content == "reply"
+
+
+class FakeTracing:
+    def config(self, session_id):
+        return {"metadata": {"langfuse_session_id": str(session_id)}}
+
+
+def test_run_gives_the_graph_the_tracing_config_of_the_session():
+    graph = FakeGraph()
+    state = _state()
+
+    ChatService(graph=graph, tracing_service=FakeTracing()).run(state)
+
+    assert graph.config == {"metadata": {"langfuse_session_id": str(state["session_id"])}}
+
+
+def test_chat_service_creates_its_tracing_service_lazily(monkeypatch):
+    from backend.services import chatService
+
+    monkeypatch.setattr(chatService, "get_tracing_service", lambda: "tracing")
+
+    assert ChatService(graph=FakeGraph()).tracing_service == "tracing"
 
 
 def test_chat_builds_the_state_from_the_session():

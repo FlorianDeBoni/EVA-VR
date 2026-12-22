@@ -1,9 +1,19 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.api.router import api_router
 from backend.api.security import load_api_key
+from backend.services.tracingService import get_tracing_service
 from backend.src.settings.envManager import EnvKeyName, EnvManager
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    yield
+    get_tracing_service().flush()  # the traces still waiting are sent before the server stops
 
 
 def create_app() -> FastAPI:
@@ -12,6 +22,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="EVA-VR API",
         version="0.1.0",
+        lifespan=lifespan,
         redoc_url=None,  # one interactive page is enough: Swagger, at /docs
         description="Every route except `/health/*` needs the API key in the header "
         "`Authorization: Bearer <API_KEY>`.",

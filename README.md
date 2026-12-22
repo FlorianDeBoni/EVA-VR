@@ -32,6 +32,11 @@ Everything below describes what each step does and why. For setup, jump to [Run 
   assistant does say goodbye.
 - **Prompts live in Langfuse**, one markdown file per step in `infrastructure/langfuse/prompts/`,
   published by `task seed:prompts`. Edit them in Langfuse to tune the assistants without redeploying.
+- **Every chat turn is traced in Langfuse**, grouped by session (Sessions tab): the steps, the agent's
+  model calls with their tokens and cost, and under each tool its own calls (the research search, the
+  image generation, the image search). Costs need the model prices, declared by
+  `task seed:models` (`scripts/seed_models.py`, run by `start`). `LANGFUSE_TRACING_ENABLED=false` turns
+  tracing off. Voice (speech-to-text, text-to-speech) is not traced.
 
 ```
 START ──router (by current step)──► gather_information ─┐
@@ -363,6 +368,7 @@ task local:start      # Langfuse, database, seed the prompts, backend, then the 
 | `task local:restart`, `task deploy:restart` | Stops everything (data kept), then starts that mode again. Prompts are re-seeded. |
 | `task migrate:database` | Applies the database init scripts to the running database (also done by `start` and `restart`). |
 | `task seed:prompts` | Publishes `infrastructure/langfuse/prompts/*.md` to Langfuse. Run it after editing a prompt file. |
+| `task seed:models` | Declares the OpenAI model prices in Langfuse, so traces show costs (safe to re-run). Prices are in `scripts/seed_models.py`: check them, and add `gpt-image-2` once you know its price. |
 | `task docker:stop` | Stops the frontend dev server and the Docker services, keeping data. |
 | `task docker:delete` | Same, then deletes the containers and volumes: data is lost and every port is freed. |
 | `task test` | Backend and frontend tests with coverage, ending with a side-by-side coverage summary. |

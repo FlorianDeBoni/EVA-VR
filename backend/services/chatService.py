@@ -13,6 +13,7 @@ from backend.services.detailedDesignService import (
     get_detailed_design_service,
 )
 from backend.services.spatialDesignService import SpatialDesignService, get_spatial_design_service
+from backend.services.tracingService import TracingService, get_tracing_service
 from backend.src.graph.graph import get_main_graph
 from backend.src.graph.state import GraphState
 from backend.src.settings.LogManager import LogManager
@@ -37,12 +38,14 @@ class ChatService:
         concept_service: ConceptDesignService | None = None,
         spatial_service: SpatialDesignService | None = None,
         detailed_service: DetailedDesignService | None = None,
+        tracing_service: TracingService | None = None,
     ) -> None:
         self._graph = graph
         self._database_service = database_service
         self._concept_service = concept_service
         self._spatial_service = spatial_service
         self._detailed_service = detailed_service
+        self._tracing_service = tracing_service
         self.logger = LogManager.get_logger(__name__)
 
     @property
@@ -75,9 +78,15 @@ class ChatService:
             self._detailed_service = get_detailed_design_service()
         return self._detailed_service
 
+    @property
+    def tracing_service(self) -> TracingService:
+        if self._tracing_service is None:
+            self._tracing_service = get_tracing_service()
+        return self._tracing_service
+
     def run(self, state: GraphState) -> GraphState:
         """Pass `state` to the main graph and return the resulting state."""
-        return self.graph.invoke(state)
+        return self.graph.invoke(state, config=self.tracing_service.config(state["session_id"]))
 
     def ensure_session(self, session_id: UUID | None) -> UUID:
         """Return `session_id` if that session exists, otherwise create it.
@@ -135,7 +144,12 @@ class ChatService:
         )
         final = state
         # subgraphs=True: the agents live in subgraphs, and only then are their tokens streamed.
-        stream = self.graph.stream(state, stream_mode=["messages", "values"], subgraphs=True)
+        stream = self.graph.stream(
+            state,
+            config=self.tracing_service.config(session_id),
+            stream_mode=["messages", "values"],
+            subgraphs=True,
+        )
         for namespace, mode, data in stream:
             if mode == "values":
                 if not namespace:  # the state of the main graph, not of a subgraph

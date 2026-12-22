@@ -3,6 +3,7 @@ from functools import lru_cache
 from openai import OpenAI
 
 from backend.infra.AIClient import AIClient
+from backend.infra.tracing import generation, usage_details
 from backend.services.errors import EmbeddingError
 from backend.src.settings.envManager import EnvKeyName, EnvManager
 from backend.src.settings.LogManager import LogManager
@@ -64,11 +65,15 @@ class EmbeddingService:
             raise EmbeddingError("no text to embed")
         if any(not text or not text.strip() for text in texts):
             raise EmbeddingError("a text is empty")
-        response = self.client.embeddings.create(
-            model=self.model,
-            input=[text[:MAX_CHARS] for text in texts],
-            dimensions=DIMENSIONS,
-        )
+        # Only the question is kept as input: a batch is whole pages of text, not worth storing.
+        shown = texts[0] if len(texts) == 1 else f"{len(texts)} texts"
+        with generation("embedding", model=self.model, input=shown, kind="embedding") as span:
+            response = self.client.embeddings.create(
+                model=self.model,
+                input=[text[:MAX_CHARS] for text in texts],
+                dimensions=DIMENSIONS,
+            )
+            span.update(usage_details=usage_details(getattr(response, "usage", None)))
         # The API tags each vector with the index of its input: do not rely on the order.
         return [item.embedding for item in sorted(response.data, key=lambda item: item.index)]
 

@@ -1,4 +1,5 @@
 from langfuse import Langfuse
+from langfuse.langchain import CallbackHandler
 
 from backend.src.settings.envManager import EnvKeyName, EnvManager
 
@@ -30,3 +31,11 @@ class LangfuseClient:
                 host=self._host,
             )
         return self._client
+
+    def callback_handler(self) -> CallbackHandler:
+        """A LangChain/LangGraph callback handler that sends one trace per run to Langfuse.
+
+        A handler follows one run: build a new one for every run.
+        """
+        self.get_client()  # registers the client this handler will use
+        return CallbackHandler(public_key=self._public_key)

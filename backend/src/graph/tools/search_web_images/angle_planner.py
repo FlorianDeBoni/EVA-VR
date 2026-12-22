@@ -4,6 +4,7 @@ from functools import lru_cache
 from openai import OpenAI
 
 from backend.infra.AIClient import AIClient
+from backend.infra.tracing import generation, usage_details
 from backend.src.graph.tools.search_web_images.schemas import (
     AnglePlan,
     ImageCategory,
@@ -87,15 +88,21 @@ class AnglePlannerService:
             f"Slot {i}: {KIND_HELP[kind]}. Seed: {seed}" for i, (kind, seed) in enumerate(slots, 1)
         )
         try:
-            resp = self.client.beta.chat.completions.parse(
-                model=self.model,
-                messages=[
-                    {"role": "system", "content": SYSTEM_PROMPT.format(count=count)},
-                    {"role": "user", "content": listing},
-                ],
-                response_format=AnglePlan,
-                temperature=1.0,
-            )
+            messages = [
+                {"role": "system", "content": SYSTEM_PROMPT.format(count=count)},
+                {"role": "user", "content": listing},
+            ]
+            with generation("angle-planner", model=self.model, input=messages) as span:
+                resp = self.client.beta.chat.completions.parse(
+                    model=self.model,
+                    messages=messages,
+                    response_format=AnglePlan,
+                    temperature=1.0,
+                )
+                span.update(
+                    output=resp.choices[0].message.parsed,
+                    usage_details=usage_details(getattr(resp, "usage", None)),
+                )
             planned = resp.choices[0].message.parsed.angles[:count]
         except Exception:  # noqa: BLE001 - search must still work without the planner
             self.logger.warning("Angle planning failed, using the raw seeds", exc_info=True)

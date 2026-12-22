@@ -58,6 +58,27 @@ tasks:
         -v ./langfuse/prompts:/seed/prompts:ro
         -v ../scripts:/app/scripts:ro
         backend python -m scripts.seed_prompts /seed/prompts
+  seed:models:external-langfuse:
+    desc: Declare the OpenAI model prices (scripts/seed_models.py) in the Langfuse of LANGFUSE_HOST, so traces show costs. NOT run by deploy:start:external-langfuse
+    cmds:
+      - >-
+        {{.DEPLOY_EXTERNAL_COMPOSE}} run --rm --no-deps
+        -v ../scripts:/app/scripts:ro
+        backend python -m scripts.seed_models
+  seed:models:
+    desc: Declare the OpenAI model prices (scripts/seed_models.py) in Langfuse, so traces show costs (safe to re-run)
+    cmds:
+      - >-
+        {{.DEPLOY_COMPOSE}} run --rm --no-deps
+        -v ../scripts:/app/scripts:ro
+        backend python -m scripts.seed_models
+  seed:models:local:
+    desc: "Same as seed:models, for `task local:start`"
+    cmds:
+      - >-
+        {{.BACKEND_COMPOSE}} run --rm --no-deps
+        -v ../scripts:/app/scripts:ro
+        backend python -m scripts.seed_models
   ingest:documents:
     desc: "Fill the doc schema from backend/ingestion/documents: list the PDFs, cut them into pages, embed the pages with OpenAI (needs the database, see dev:database). Safe to re-run: only what is missing is done"
     cmds:
