@@ -291,6 +291,7 @@ def test_agent_has_the_tools_to_draw_and_no_web_search(service):
         "generate_image",
         "validate_spatial_design",
         "search_research",
+        "update_notes",
     ]
     assert llm.bind_kwargs == {"parallel_tool_calls": False}
 
@@ -300,7 +301,7 @@ def test_the_prompt_gets_the_information_the_draft_and_the_status(service):
 
     run(FakeLLM(AIMessage(content="hi")), PICTURED, prompts=prompts)
 
-    assert set(prompts.variables) == {"information", "spatial_design", "status"}
+    assert set(prompts.variables) == {"information", "spatial_design", "status", "notes"}
     assert '"user_type": "architects"' in prompts.variables["information"]
     assert '"name": "Lab"' in prompts.variables["spatial_design"]
     assert '"type": "visual_link"' in prompts.variables["spatial_design"]

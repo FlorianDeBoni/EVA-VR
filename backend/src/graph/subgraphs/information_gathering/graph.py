@@ -12,15 +12,18 @@ from langgraph.prebuilt import ToolNode, tools_condition
 
 from backend.services.promptService import PromptService, get_prompt_service
 from backend.src.graph.state import GraphState
+from backend.src.graph.steps import Step
 from backend.src.graph.tools.gather_information.tool import (
     update_information,
     validate_information,
 )
+from backend.src.graph.tools.notes.context import mark_asked, render_notes
+from backend.src.graph.tools.notes.tool import update_notes
 from backend.src.graph.tools.search_research.tool import search_research
 from backend.src.settings.envManager import EnvKeyName, EnvManager
 from backend.src.settings.LogManager import LogManager
 
-TOOLS = [update_information, validate_information, search_research]
+TOOLS = [update_information, validate_information, search_research, update_notes]
 
 
 class InformationGatheringGraph:
@@ -79,9 +82,10 @@ class InformationGatheringGraph:
         system = self.prompt_service.get(
             self.PROMPT_NAME,
             information=json.dumps(asdict(state["information"]), ensure_ascii=False, indent=2),
+            notes=render_notes(state, Step.GATHER_INFORMATION),
         )
         response = self.llm.invoke([SystemMessage(content=system), *state["messages"]])
-        return {"messages": [response]}
+        return {"messages": [response], **mark_asked(state, Step.GATHER_INFORMATION, response)}
 
     @staticmethod
     def after_tools(state: GraphState) -> str:

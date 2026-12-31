@@ -278,6 +278,7 @@ def test_agent_has_the_tools_to_detail_draw_and_validate(service):
         "generate_image",
         "validate_detailed_design",
         "search_research",
+        "update_notes",
     ]
     assert llm.bind_kwargs == {"parallel_tool_calls": False}
 
@@ -287,7 +288,13 @@ def test_the_prompt_gets_the_information_the_spaces_the_draft_and_the_status(ser
 
     run(FakeLLM(AIMessage(content="hi")), PICTURED, prompts=prompts)
 
-    assert set(prompts.variables) == {"information", "spatial_design", "detailed_design", "status"}
+    assert set(prompts.variables) == {
+        "information",
+        "spatial_design",
+        "detailed_design",
+        "status",
+        "notes",
+    }
     assert '"user_type": "architects"' in prompts.variables["information"]
     assert '"name": "Lounge"' in prompts.variables["spatial_design"]
     assert "is_validated" not in prompts.variables["spatial_design"]

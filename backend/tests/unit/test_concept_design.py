@@ -113,6 +113,7 @@ def test_agent_gets_the_three_tools_one_call_at_a_time(service):
         "generate_image",
         "validate_concept",
         "search_research",
+        "update_notes",
     ]
     assert llm.bind_kwargs == {"parallel_tool_calls": False}
 

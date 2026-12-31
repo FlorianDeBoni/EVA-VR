@@ -19,6 +19,8 @@ from backend.src.graph.state import GraphState
 from backend.src.graph.steps import Step
 from backend.src.graph.tools.concept_design.schemas import ConceptImage
 from backend.src.graph.tools.generate_image.tool import generate_image
+from backend.src.graph.tools.notes.context import mark_asked, notes_to_ask, render_notes
+from backend.src.graph.tools.notes.tool import update_notes
 from backend.src.graph.tools.search_research.tool import search_research
 from backend.src.graph.tools.spatial_design.schemas import SpatialDesign
 from backend.src.graph.tools.spatial_design.tool import (
@@ -28,7 +30,13 @@ from backend.src.graph.tools.spatial_design.tool import (
 from backend.src.settings.envManager import EnvKeyName, EnvManager
 from backend.src.settings.LogManager import LogManager
 
-TOOLS = [update_spatial_design, generate_image, validate_spatial_design, search_research]
+TOOLS = [
+    update_spatial_design,
+    generate_image,
+    validate_spatial_design,
+    search_research,
+    update_notes,
+]
 
 
 class SpatialDesignGraph:
@@ -105,11 +113,13 @@ class SpatialDesignGraph:
         return json.dumps(data, ensure_ascii=False, indent=2)
 
     @staticmethod
-    def status(design: SpatialDesign) -> str:
+    def status(design: SpatialDesign, ask_first: bool = False) -> str:
         """Where the draft stands, in words, for the system prompt."""
         draft = (
             f"{len(design.spaces)} space(s) and {len(design.relationships)} relationship(s) saved"
             if design.spaces
+            else "none yet: ask about the noted remarks first"
+            if ask_first
             else "none yet: record a first draft now"
         )
         pictures = (
@@ -165,7 +175,10 @@ class SpatialDesignGraph:
             self.PROMPT_NAME,
             information=json.dumps(asdict(state["information"]), ensure_ascii=False, indent=2),
             spatial_design=self.design_json(state["spatial_design"]),
-            status=self.status(state["spatial_design"]),
+            status=self.status(
+                state["spatial_design"], bool(notes_to_ask(state, Step.SPATIAL_DESIGN))
+            ),
+            notes=render_notes(state, Step.SPATIAL_DESIGN),
         )
         context = self.images_message(
             self.concept_service.get_validated_image(state["session_id"]),
@@ -176,7 +189,8 @@ class SpatialDesignGraph:
             *([context] if context else []),
             *state["messages"],
         ]
-        return {"messages": [self.llm.invoke(messages)]}
+        response = self.llm.invoke(messages)
+        return {"messages": [response], **mark_asked(state, Step.SPATIAL_DESIGN, response)}
 
     @staticmethod
     def after_tools(state: GraphState) -> str:

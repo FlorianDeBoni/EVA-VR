@@ -16,6 +16,7 @@ from backend.services.conceptDesignService import (
 )
 from backend.services.promptService import PromptService, get_prompt_service
 from backend.src.graph.state import GraphState
+from backend.src.graph.steps import Step
 from backend.src.graph.tools.concept_design.schemas import (
     ConceptDesign,
     ConceptImage,
@@ -23,12 +24,14 @@ from backend.src.graph.tools.concept_design.schemas import (
 )
 from backend.src.graph.tools.concept_design.tool import validate_concept
 from backend.src.graph.tools.generate_image.tool import generate_image
+from backend.src.graph.tools.notes.context import mark_asked, render_notes
+from backend.src.graph.tools.notes.tool import update_notes
 from backend.src.graph.tools.search_research.tool import search_research
 from backend.src.graph.tools.search_web_images.tool import search_web_images
 from backend.src.settings.envManager import EnvKeyName, EnvManager
 from backend.src.settings.LogManager import LogManager
 
-TOOLS = [search_web_images, generate_image, validate_concept, search_research]
+TOOLS = [search_web_images, generate_image, validate_concept, search_research, update_notes]
 
 
 class ConceptDesignGraph:
@@ -151,6 +154,7 @@ class ConceptDesignGraph:
             self.PROMPT_NAME,
             information=json.dumps(asdict(state["information"]), ensure_ascii=False, indent=2),
             status=self.status(state["concept_design"]),
+            notes=render_notes(state, Step.CONCEPT_DESIGN),
         )
         context = self.images_message(
             self.concept_service.get_reference_images(session_id),
@@ -161,7 +165,8 @@ class ConceptDesignGraph:
             *([context] if context else []),
             *state["messages"],
         ]
-        return {"messages": [self.llm.invoke(messages)]}
+        response = self.llm.invoke(messages)
+        return {"messages": [response], **mark_asked(state, Step.CONCEPT_DESIGN, response)}
 
     @staticmethod
     def after_tools(state: GraphState) -> str:

@@ -24,12 +24,20 @@ from backend.src.graph.tools.detailed_design.tool import (
     validate_detailed_design,
 )
 from backend.src.graph.tools.generate_image.tool import generate_image
+from backend.src.graph.tools.notes.context import mark_asked, notes_to_ask, render_notes
+from backend.src.graph.tools.notes.tool import update_notes
 from backend.src.graph.tools.search_research.tool import search_research
 from backend.src.graph.tools.spatial_design.schemas import SpatialDesign
 from backend.src.settings.envManager import EnvKeyName, EnvManager
 from backend.src.settings.LogManager import LogManager
 
-TOOLS = [update_detailed_design, generate_image, validate_detailed_design, search_research]
+TOOLS = [
+    update_detailed_design,
+    generate_image,
+    validate_detailed_design,
+    search_research,
+    update_notes,
+]
 
 
 class DetailedDesignGraph:
@@ -113,11 +121,13 @@ class DetailedDesignGraph:
         return json.dumps({"details": asdict(design)["details"]}, ensure_ascii=False, indent=2)
 
     @staticmethod
-    def status(design: DetailedDesign) -> str:
+    def status(design: DetailedDesign, ask_first: bool = False) -> str:
         """Where the draft stands, in words, for the system prompt."""
         draft = (
             f"{len(design.details)} detail(s) saved"
             if design.details
+            else "none yet: ask about the noted remarks first"
+            if ask_first
             else "none yet: record a first draft now"
         )
         pictures = (
@@ -176,7 +186,10 @@ class DetailedDesignGraph:
             information=json.dumps(asdict(state["information"]), ensure_ascii=False, indent=2),
             spatial_design=self.spaces_json(state["spatial_design"]),
             detailed_design=self.design_json(state["detailed_design"]),
-            status=self.status(state["detailed_design"]),
+            status=self.status(
+                state["detailed_design"], bool(notes_to_ask(state, Step.DETAILED_DESIGN))
+            ),
+            notes=render_notes(state, Step.DETAILED_DESIGN),
         )
         context = self.images_message(
             self.concept_service.get_validated_image(session_id, step=Step.SPATIAL_DESIGN),
@@ -187,7 +200,8 @@ class DetailedDesignGraph:
             *([context] if context else []),
             *state["messages"],
         ]
-        return {"messages": [self.llm.invoke(messages)]}
+        response = self.llm.invoke(messages)
+        return {"messages": [response], **mark_asked(state, Step.DETAILED_DESIGN, response)}
 
     def compile(self, checkpointer=None) -> CompiledStateGraph:
         """Build the graph: agent <-> tools, ending when the agent stops calling tools.
