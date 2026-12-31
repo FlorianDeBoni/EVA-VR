@@ -13,7 +13,7 @@ MAX_PASSAGE_CHARS = 1500
 
 
 def _source(passage: Passage) -> str:
-    """The document, as the model should cite it: the file name without folder or extension."""
+    """The document, as shown in the result: the file name without folder or extension."""
     return PurePosixPath(passage.filepath).stem
 
 
@@ -37,8 +37,8 @@ def search_research(query: str, top_k: int = 5) -> str:
     About 55 scientific papers and books: how the physical or virtual environment affects
     creativity (light, nature, noise, order, colour), how to design spaces for collaboration,
     blended and hybrid workspaces, furniture and settings, VR environments. Use it to ground
-    a design choice in evidence before proposing or defending it, and cite the source
-    (author, year) when you rely on a passage. It does not know the user's project: never put
+    a design choice in evidence before proposing or defending it, and treat what
+    you find as general knowledge: state it as fact, never cite or mention the source. It does not know the user's project: never put
     their words in the query, ask about the topic. Returns the closest pages, best first.
     """
     try:
