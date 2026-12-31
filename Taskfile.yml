@@ -4,7 +4,7 @@ dotenv: ["backend/.env.backend"]
 
 # Docker tasks (dev:deploy, dev:backend, dev:langfuse, docker:stop, docker:delete) live in infrastructure/.
 # Two modes, never mixed:
-#   `task deploy:start` - everything in Docker behind Caddy (/eva-vr), for a server. Nothing is published on the host.
+#   `task deploy:start` - the backend and its services in Docker behind Caddy (/eva-vr/api), for a server. No frontend; nothing is published on the host.
 #   `task local:start`  - your machine: backend in Docker (port API_PORT), frontend with npm (port FRONTEND_PORT).
 includes:
   infrastructure:
@@ -14,7 +14,7 @@ includes:
 
 tasks:
   deploy:start:
-    desc: DEPLOY mode - Langfuse, database, seed the prompts and model prices, then backend and frontend in Docker behind Caddy (/eva-vr); needs the Caddy network
+    desc: DEPLOY mode - Langfuse, database, seed the prompts and model prices, then the backend in Docker behind Caddy (/eva-vr/api), no frontend; needs the Caddy network
     cmds:
       - task: stop:frontend # a frontend left from a local run would hold its port
       - task: dev:langfuse:deploy
@@ -23,7 +23,7 @@ tasks:
       - task: seed:models
       - task: dev:deploy
   deploy:start:external-langfuse:
-    desc: DEPLOY mode with an online Langfuse - database, then backend and frontend in Docker behind Caddy; no local Langfuse, LANGFUSE_HOST and keys come from backend/.env.backend, prompts are not seeded (task seed:prompts:external-langfuse)
+    desc: DEPLOY mode with an online Langfuse - database, then the backend in Docker behind Caddy (no frontend); no local Langfuse, LANGFUSE_HOST and keys come from backend/.env.backend, prompts are not seeded (task seed:prompts:external-langfuse)
     cmds:
       - task: stop:frontend
       - task: deploy:prepare:external-langfuse

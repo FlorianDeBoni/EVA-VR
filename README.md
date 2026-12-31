@@ -364,7 +364,7 @@ task local:start      # Langfuse, database, seed the prompts, backend, then the 
 | Task | What it does |
 |------|--------------|
 | `task local:start` | **Local mode.** Starts everything in order: Langfuse, database, prompts, backend (Docker), frontend. The frontend stays in the foreground: Ctrl+C stops only the frontend. Open <http://localhost:5555>. |
-| `task deploy:start` | **Deploy mode** (a server with Caddy). Same services, but backend and frontend run in Docker on the `caddy` Docker network, with no port published: the app is served at `/eva-vr/`. Fails where that network does not exist. |
+| `task deploy:start` | **Deploy mode** (a server with Caddy). Same services except the frontend, which is not deployed: the backend runs in Docker on the `caddy` Docker network, with no port published, and is served at `/eva-vr/api/`. Fails where that network does not exist. |
 | `task local:restart`, `task deploy:restart` | Stops everything (data kept), then starts that mode again. Prompts are re-seeded. |
 | `task migrate:database` | Applies the database init scripts to the running database (also done by `start` and `restart`). |
 | `task seed:prompts` | Publishes `infrastructure/langfuse/prompts/*.md` to Langfuse. Run it after editing a prompt file. |
