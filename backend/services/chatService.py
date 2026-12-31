@@ -12,6 +12,7 @@ from backend.services.detailedDesignService import (
     DetailedDesignService,
     get_detailed_design_service,
 )
+from backend.services.notesService import NotesService, get_notes_service
 from backend.services.spatialDesignService import SpatialDesignService, get_spatial_design_service
 from backend.services.tracingService import TracingService, get_tracing_service
 from backend.src.graph.graph import get_main_graph
@@ -39,6 +40,7 @@ class ChatService:
         spatial_service: SpatialDesignService | None = None,
         detailed_service: DetailedDesignService | None = None,
         tracing_service: TracingService | None = None,
+        notes_service: NotesService | None = None,
     ) -> None:
         self._graph = graph
         self._database_service = database_service
@@ -46,6 +48,7 @@ class ChatService:
         self._spatial_service = spatial_service
         self._detailed_service = detailed_service
         self._tracing_service = tracing_service
+        self._notes_service = notes_service
         self.logger = LogManager.get_logger(__name__)
 
     @property
@@ -79,6 +82,12 @@ class ChatService:
         return self._detailed_service
 
     @property
+    def notes_service(self) -> NotesService:
+        if self._notes_service is None:
+            self._notes_service = get_notes_service()
+        return self._notes_service
+
+    @property
     def tracing_service(self) -> TracingService:
         if self._tracing_service is None:
             self._tracing_service = get_tracing_service()
@@ -108,6 +117,7 @@ class ChatService:
             "concept_design": self.concept_service.get_concept_design(session_id),
             "spatial_design": self.spatial_service.get_spatial_design(session_id),
             "detailed_design": self.detailed_service.get_detailed_design(session_id),
+            "deferred_notes": self.notes_service.get_notes(session_id),
         }
 
     def chat(self, session_id: UUID, messages: list[AnyMessage]) -> GraphState:

@@ -26,6 +26,7 @@ from backend.src.graph.tools.spatial_design.schemas import (
     Space,
     SpatialDesign,
 )
+from backend.tests.unit.fakes import FakeNotesService
 
 EMPTY = InformationToGather(
     user_type="",
@@ -276,6 +277,7 @@ def test_run_passes_the_state_to_the_main_graph():
         concept_service=FakeConceptService(),
         spatial_service=FakeSpatialService(),
         detailed_service=FakeDetailedService(),
+        notes_service=FakeNotesService(),
     ).run(state)
 
     assert graph.seen is state
@@ -313,6 +315,7 @@ def test_chat_builds_the_state_from_the_session():
         concept_service=FakeConceptService(),
         spatial_service=FakeSpatialService(),
         detailed_service=FakeDetailedService(),
+        notes_service=FakeNotesService(),
     )
     messages = [HumanMessage("hello")]
 
@@ -325,6 +328,7 @@ def test_chat_builds_the_state_from_the_session():
         "concept_design": NO_CONCEPT,
         "spatial_design": NO_SPATIAL,
         "detailed_design": NO_DETAILS,
+        "deferred_notes": [],
     }
     assert result["messages"][-1].content == "reply"
 
@@ -337,6 +341,7 @@ def test_chat_unknown_session_raises_before_running_the_graph():
         concept_service=FakeConceptService(),
         spatial_service=FakeSpatialService(),
         detailed_service=FakeDetailedService(),
+        notes_service=FakeNotesService(),
     )
 
     with pytest.raises(SessionNotFoundError):
@@ -363,6 +368,7 @@ def test_chat_end_to_end_with_the_real_main_graph(monkeypatch):
         concept_service=FakeConceptService(),
         spatial_service=FakeSpatialService(),
         detailed_service=FakeDetailedService(),
+        notes_service=FakeNotesService(),
     ).chat(session_id, [HumanMessage("kids")])
 
     assert state["messages"][-1].content == "How many of you?"

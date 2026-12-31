@@ -102,6 +102,21 @@ class FakeConceptService:
         return self.get_concept_image(session_id, self.validated).image_b64
 
 
+class FakeNotesService:
+    """In-memory NotesService."""
+
+    def __init__(self, notes=()):
+        self.notes = list(notes)
+        self.saved = []
+
+    def get_notes(self, session_id):
+        return list(self.notes)
+
+    def save_notes(self, session_id, notes):
+        self.notes = list(notes)
+        self.saved.append(list(notes))
+
+
 class FakeGenerator:
     """Stands in for ImageGeneratorService: records what it was asked to draw."""
 

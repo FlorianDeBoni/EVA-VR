@@ -13,6 +13,7 @@ from backend.api.routes import chat as route
 from backend.services.chatService import ChatService
 from backend.services.errors import PromptNotFoundError
 from backend.src.graph.graph import MainGraph
+from backend.tests.unit.fakes import FakeNotesService
 from backend.tests.unit.test_chat_route import DETAILED, INFO, SPATIAL, FakeChatService
 from backend.tests.unit.test_main_graph import (
     NO_CONCEPT,
@@ -65,6 +66,7 @@ def _service(*replies):
         concept_service=FakeConcepts(),
         spatial_service=FakeSpatialService(),
         detailed_service=FakeDetailedService(),
+        notes_service=FakeNotesService(),
     )
     return service, session_id
 
