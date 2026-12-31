@@ -1,4 +1,4 @@
-"""Tell Langfuse what the OpenAI models cost, so traces show costs: `task seed:models`.
+"""Tell Langfuse what the OpenAI models cost, so traces show costs: run by `task local:start` / `task deploy:start`.
 
 A model is priced by name: Langfuse matches the model of every traced call against the
 patterns below. A model that already has a project definition is left alone. Prices are

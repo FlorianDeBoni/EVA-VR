@@ -1,4 +1,4 @@
--- Step 3 (spatial design). Safe to run again: `task dev:database` applies every script.
+-- Step 3 (spatial design). Safe to run again: every `task local:start` / `task deploy:start` applies every script.
 
 -- Main table: only the spatial design the user validated, with its flag.
 -- JSON shape: {"spaces": [...], "relationships": [...]} (see SpatialDesign in the backend).

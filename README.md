@@ -31,11 +31,11 @@ Everything below describes what each step does and why. For setup, jump to [Run 
   The `step` in that very answer is already the new one. The last step has no next step, so its
   assistant does say goodbye.
 - **Prompts live in Langfuse**, one markdown file per step in `infrastructure/langfuse/prompts/`,
-  published by `task seed:prompts`. Edit them in Langfuse to tune the assistants without redeploying.
+  published by `task local:start` / `task deploy:start`. Edit them in Langfuse to tune the assistants without redeploying.
 - **Every chat turn is traced in Langfuse**, grouped by session (Sessions tab): the steps, the agent's
   model calls with their tokens and cost, and under each tool its own calls (the research search, the
   image generation, the image search). Costs need the model prices, declared by
-  `task seed:models` (`scripts/seed_models.py`, run by `start`). `LANGFUSE_TRACING_ENABLED=false` turns
+  `scripts/seed_models.py`, run by `task local:start` / `task deploy:start`. `LANGFUSE_TRACING_ENABLED=false` turns
   tracing off. Voice (speech-to-text, text-to-speech) is not traced.
 
 ```
@@ -342,8 +342,8 @@ the assistant drafts it; the picture is `GET /concept/{session_id}/images/{lates
 | `detailed_design_drafts` | the working detailed design of the session, one row, replaced on every change |
 
 Init scripts are in `infrastructure/database/init/`. Docker only runs them when the database volume is
-first created, so `task dev:database` (run by `task local:start` and `task deploy:start`) also applies them all to
-the running database with `task migrate:database`. The scripts are written to be safe to run again
+first created, so `task local:start`, `task deploy:start` and `task ingest:documents` also apply them all to
+the running database. The scripts are written to be safe to run again
 (`IF NOT EXISTS`, `CREATE OR REPLACE`), so a new script reaches an existing database without losing data.
 Add new schema changes as a new numbered script written the same way.
 
@@ -363,15 +363,18 @@ task local:start      # Langfuse, database, seed the prompts, backend, then the 
 
 | Task | What it does |
 |------|--------------|
-| `task local:start` | **Local mode.** Starts everything in order: Langfuse, database, prompts, backend (Docker), frontend. The frontend stays in the foreground: Ctrl+C stops only the frontend. Open <http://localhost:5555>. |
-| `task deploy:start` | **Deploy mode** (a server with Caddy). Same services except the frontend, which is not deployed: the backend runs in Docker on the `caddy` Docker network, with no port published, and is served at `/eva-vr/api/`. Fails where that network does not exist. |
-| `task local:restart`, `task deploy:restart` | Stops everything (data kept), then starts that mode again. Prompts are re-seeded. |
-| `task migrate:database` | Applies the database init scripts to the running database (also done by `start` and `restart`). |
-| `task seed:prompts` | Publishes `infrastructure/langfuse/prompts/*.md` to Langfuse. Run it after editing a prompt file. |
-| `task seed:models` | Declares the OpenAI model prices in Langfuse, so traces show costs (safe to re-run). Prices are in `scripts/seed_models.py`: check them, and add `gpt-image-2` once you know its price. |
-| `task docker:stop` | Stops the frontend dev server and the Docker services, keeping data. |
-| `task docker:delete` | Same, then deletes the containers and volumes: data is lost and every port is freed. |
+| `task local:start` | **Local mode.** Starts everything in order: Langfuse, database (with its migrations), prompts and model prices, backend (Docker, auto-reload), frontend. The frontend stays in the foreground: Ctrl+C stops only the frontend. Open <http://localhost:5555>. |
+| `task local:stop` | Stops the frontend dev server, the backend, Langfuse and the database. Data is kept. |
+| `task local:restart` | `local:stop`, then `local:start`. Prompts are re-seeded: run it after editing a prompt file. |
+| `task deploy:start` | **Deploy mode** (a server with Caddy). Langfuse, database, prompts and model prices, then the backend in Docker on the `caddy` Docker network, with no port published, served at `/eva-vr/api/`. No frontend. Fails where that network does not exist. |
+| `task deploy:stop` | Stops the backend, Langfuse and the database. Data is kept. |
+| `task deploy:restart` | `deploy:stop`, then `deploy:start`. Prompts are re-seeded: run it after editing a prompt file. |
+| `task ingest:documents` | Fills the research corpus from `backend/ingestion/documents`, step by step: starts the database if needed, lists the PDFs, cuts them into pages, embeds the pages. Safe to re-run: only what is missing is done. |
 | `task test` | Backend and frontend tests with coverage, ending with a side-by-side coverage summary. |
+
+Model prices are in `scripts/seed_models.py`: check them, and add `gpt-image-2` once you know its price.
+The other tasks of `infrastructure/Taskfile.yml` are building blocks of these: they cannot be run on
+their own. To delete the data, remove the Docker volumes (`docker volume ls`).
 
 Services: frontend <http://localhost:5173>, API <http://localhost:8888>, Langfuse
 <http://localhost:3000>, Postgres `localhost:5432`.

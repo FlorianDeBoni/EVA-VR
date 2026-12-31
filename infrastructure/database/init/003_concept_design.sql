@@ -1,4 +1,4 @@
--- Step 2 (concept design). Safe to run again: `task dev:database` applies every script.
+-- Step 2 (concept design). Safe to run again: every `task local:start` / `task deploy:start` applies every script.
 
 -- Main table: only the concept the user validated, with its flag.
 ALTER TABLE session

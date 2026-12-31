@@ -17,7 +17,7 @@ class PromptService:
 
     Prompts are tuned in Langfuse and read at runtime under the configured label
     (LANGFUSE_PROMPT_LABEL). They are first loaded from markdown files with `seed()`
-    (`task seed:prompts`, files in infrastructure/langfuse/prompts).
+    (by `task local:start` / `task deploy:start`, files in infrastructure/langfuse/prompts).
     Variables use Langfuse's `{{name}}` syntax.
     """
 
@@ -47,7 +47,7 @@ class PromptService:
         except NotFoundError as exc:
             raise PromptNotFoundError(
                 f"prompt '{name}' (label '{self.label}') not found in Langfuse: "
-                "run `task seed:prompts`"
+                "run `task local:restart` or `task deploy:restart` (they seed the prompts)"
             ) from exc
         return prompt.compile(**variables)
 

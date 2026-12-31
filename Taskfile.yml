@@ -2,52 +2,51 @@ version: "3"
 
 dotenv: ["backend/.env.backend"]
 
-# Docker tasks (dev:deploy, dev:backend, dev:langfuse, docker:stop, docker:delete) live in infrastructure/.
-# Two modes, never mixed:
-#   `task deploy:start` - the backend and its services in Docker behind Caddy (/eva-vr/api), for a server. No frontend; nothing is published on the host.
-#   `task local:start`  - your machine: backend in Docker (port API_PORT), frontend with npm (port FRONTEND_PORT).
+# The tasks to run (`task --list`):
+#   deploy:start / deploy:restart / deploy:stop - a server: the backend in Docker behind Caddy
+#     (/eva-vr/api), with Langfuse and the database. No frontend; nothing is published on the host.
+#   local:start / local:restart / local:stop    - your machine: the backend in Docker (port API_PORT),
+#     Langfuse and the database, and the frontend dev server (port FRONTEND_PORT).
+#   ingest:documents - fills the research corpus from backend/ingestion/documents.
+#   test             - backend and frontend tests with coverage.
+# The two modes are never mixed. Stopping keeps the data. The building blocks live in
+# infrastructure/Taskfile.yml and cannot be run on their own.
 includes:
   infrastructure:
     taskfile: infrastructure/Taskfile.yml
     dir: infrastructure
     flatten: true
+    internal: true
 
 tasks:
   deploy:start:
-    desc: DEPLOY mode - Langfuse, database, seed the prompts and model prices, then the backend in Docker behind Caddy (/eva-vr/api), no frontend; needs the Caddy network
+    desc: "DEPLOY mode - start Langfuse and the database, seed the prompts and model prices, then the backend in Docker behind Caddy (/eva-vr/api); needs the Caddy network"
     cmds:
-      - task: stop:frontend # a frontend left from a local run would hold its port
       - task: dev:langfuse:deploy
       - task: deploy:prepare
       - task: seed:prompts
       - task: seed:models
       - task: dev:deploy
-  deploy:start:external-langfuse:
-    desc: DEPLOY mode with an online Langfuse - database, then the backend in Docker behind Caddy (no frontend); no local Langfuse, LANGFUSE_HOST and keys come from backend/.env.backend, prompts are not seeded (task seed:prompts:external-langfuse)
-    cmds:
-      - task: stop:frontend
-      - task: deploy:prepare:external-langfuse
-      - task: dev:deploy:external-langfuse
-  deploy:prepare:external-langfuse:
-    desc: Run in parallel - database + migrations, and the Docker image builds (no Langfuse)
-    deps:
-      - dev:database
-      - build:deploy:external-langfuse
   deploy:prepare:
-    desc: Run in parallel what does not depend on each other - database + migrations, Langfuse readiness, and the Docker image builds
+    internal: true
+    desc: Run in parallel what does not depend on each other - database + migrations, Langfuse readiness, and the backend image build
     deps:
       - dev:database
       - wait:langfuse
       - build:deploy
   deploy:restart:
-    desc: Stop everything (data kept), then deploy again. Prompts are re-seeded.
+    desc: "DEPLOY mode - stop, then start again (data kept). Prompts are re-seeded: run it after editing a prompt file"
     cmds:
-      - task: docker:stop
+      - task: deploy:stop
       - task: deploy:start
-  local:start:
-    desc: LOCAL mode - Langfuse, database, seed the prompts and model prices, backend in Docker (auto-reload), then the frontend dev server (Ctrl+C stops the frontend only)
+  deploy:stop:
+    desc: DEPLOY mode - stop the backend, Langfuse and the database (data kept)
     cmds:
-      - task: stop:frontend
+      - task: stop:deploy
+  local:start:
+    desc: "LOCAL mode - start Langfuse and the database, seed the prompts and model prices, the backend in Docker (auto-reload), then the frontend dev server (Ctrl+C stops the frontend only)"
+    cmds:
+      - task: stop:frontend # a frontend left from an earlier run would hold its port
       - task: dev:langfuse
       - task: local:prepare
       - task: seed:prompts:local
@@ -55,21 +54,33 @@ tasks:
       - task: dev:backend
       - task: dev:frontend
   local:prepare:
+    internal: true
     desc: Run in parallel - database + migrations, Langfuse readiness
     deps:
       - dev:database
       - wait:langfuse
   local:restart:
-    desc: Stop everything (data kept), then start the local mode again. Prompts are re-seeded.
+    desc: "LOCAL mode - stop, then start again (data kept). Prompts are re-seeded: run it after editing a prompt file"
     cmds:
-      - task: docker:stop
+      - task: local:stop
       - task: local:start
+  local:stop:
+    desc: LOCAL mode - stop the frontend dev server, the backend, Langfuse and the database (data kept)
+    cmds:
+      - task: stop:frontend
+      - task: stop:local
   dev:frontend:
+    internal: true
     desc: Install dependencies and start the frontend dev server (Ctrl+C to stop)
     dir: frontend
     cmds:
       - npm install
       - npm run dev
+  ingest:documents:
+    desc: "Fill the research corpus from backend/ingestion/documents, step by step: start the database if needed, list the PDFs, cut them into pages, embed the pages with OpenAI. Safe to re-run: only what is missing is done"
+    cmds:
+      - task: dev:database
+      - task: run:ingestion
   test:
     desc: Run the backend and frontend tests with coverage, then print both summaries side by side
     cmds:

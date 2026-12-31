@@ -38,7 +38,7 @@ class InformationGatheringGraph:
         })
 
     The system prompt is `information_gathering`, served by Langfuse
-    (seeded with `task seed:prompts`).
+    (seeded by `task local:start` / `task deploy:start`).
     Pass `llm` to use another chat model (handy in tests); it must support `bind_tools`.
     """
 

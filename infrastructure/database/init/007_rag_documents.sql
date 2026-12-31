@@ -1,5 +1,5 @@
 -- Research corpus for the RAG tool (backend/src/rag/documents). Safe to run again:
--- `task dev:database` applies every script.
+-- every `task local:start` / `task deploy:start` applies every script.
 --
 -- Everything lives in its own schema, `doc`, apart from the session tables.
 -- The pipeline is: document (a PDF) -> chunk (a passage of one page) -> embedding (its vector).

@@ -199,10 +199,10 @@ def test_chat_rejects_invalid_requests(monkeypatch, body):
 
 
 def test_chat_maps_a_missing_prompt_to_503(monkeypatch):
-    service = FakeChatService(error=PromptNotFoundError("run `task seed:prompts`"))
+    service = FakeChatService(error=PromptNotFoundError("run `task local:restart` (it seeds the prompts)"))
     response = _post(monkeypatch, service, {"messages": [{"role": "user", "content": "hi"}]})
     assert response.status_code == 503
-    assert "seed:prompts" in response.json()["detail"]
+    assert "seeds the prompts" in response.json()["detail"]
 
 
 def test_chat_maps_an_openai_error_to_502(monkeypatch):

@@ -1,4 +1,4 @@
-"""Publish a folder of markdown prompts to Langfuse: `task seed:prompts`.
+"""Publish a folder of markdown prompts to Langfuse: run by `task local:start` / `task deploy:start`.
 
 Usage: python -m scripts.seed_prompts <prompts_dir>   (from the repository root)
 """

@@ -1,5 +1,5 @@
 -- Step 3 ends with a picture of the spatial organization: a refined version of the concept.
--- Safe to run again: `task dev:database` applies every script.
+-- Safe to run again: every `task local:start` / `task deploy:start` applies every script.
 
 -- The generated pictures of both steps live in concept_images; `step` tells which step made them.
 ALTER TABLE concept_images

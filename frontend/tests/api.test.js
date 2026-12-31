@@ -36,12 +36,12 @@ test("chat posts the session id and the whole history as json", async () => {
 });
 
 test("chat surfaces the API error detail", async () => {
-  const api = createApi("http://api", async () => json(503, { detail: "run `task seed:prompts`" }));
+  const api = createApi("http://api", async () => json(503, { detail: "run `task local:restart` (it seeds the prompts)" }));
 
   await assert.rejects(api.chat("s", []), (error) => {
     assert.ok(error instanceof ApiError);
     assert.equal(error.status, 503);
-    assert.match(error.message, /seed:prompts/);
+    assert.match(error.message, /seeds the prompts/);
     return true;
   });
 });

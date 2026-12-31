@@ -54,7 +54,7 @@ def test_get_reads_the_labelled_prompt_from_langfuse_and_compiles_it():
 
 
 def test_get_unknown_prompt_points_to_the_seed_task():
-    with pytest.raises(PromptNotFoundError, match="seed:prompts"):
+    with pytest.raises(PromptNotFoundError, match="seed the prompts"):
         _service(FakeLangfuse()).get("nope")
 
 

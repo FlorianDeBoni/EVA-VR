@@ -53,7 +53,7 @@ class SpatialDesignGraph:
 
     The model sees the images: before every model call, the validated concept and the latest
     picture of this step are read from the database and put in front of the conversation.
-    The system prompt is `spatial_design`, served by Langfuse (seeded with `task seed:prompts`).
+    The system prompt is `spatial_design`, served by Langfuse (seeded by `task local:start` / `task deploy:start`).
     Pass `llm` to use another chat model (handy in tests); it must support `bind_tools` and
     image inputs.
     """

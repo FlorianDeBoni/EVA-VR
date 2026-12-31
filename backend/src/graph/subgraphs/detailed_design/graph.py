@@ -55,8 +55,8 @@ class DetailedDesignGraph:
 
     The model sees the images: before every model call, the validated spatial picture and the
     latest picture of this step are read from the database and put in front of the
-    conversation. The system prompt is `detailed_design`, served by Langfuse (seeded with
-    `task seed:prompts`).
+    conversation. The system prompt is `detailed_design`, served by Langfuse (seeded by
+    `task local:start` / `task deploy:start`).
     Pass `llm` to use another chat model (handy in tests); it must support `bind_tools` and
     image inputs.
     """

@@ -6,9 +6,8 @@ Local services for development (Langfuse v3: web, worker, Postgres, ClickHouse, 
 
 ```bash
 cp infrastructure/.env.infrastructure.template infrastructure/.env.infrastructure   # then adjust the values
-task dev:langfuse     # start, UI at http://localhost:3000
-task docker:stop      # stop, keep data
-task docker:delete    # stop and remove the volumes (data is lost)
+task local:start     # Langfuse, database, backend and frontend; Langfuse UI at http://localhost:3000
+task local:stop      # stop, keep data
 ```
 
 All settings live in `.env.infrastructure` (git-ignored). The compose file at

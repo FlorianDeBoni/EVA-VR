@@ -1,5 +1,5 @@
 -- Information gathered from the user during a session (mirrors InformationToGather).
--- Every init script can be run again safely: `task dev:database` re-applies them all.
+-- Every init script can be run again safely: every `task local:start` / `task deploy:start` re-applies them all.
 -- Docker itself runs them once, when the database volume is first created.
 
 CREATE TABLE IF NOT EXISTS session (

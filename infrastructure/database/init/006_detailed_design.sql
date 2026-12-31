@@ -1,4 +1,4 @@
--- Step 4 (detailed design). Safe to run again: `task dev:database` applies every script.
+-- Step 4 (detailed design). Safe to run again: every `task local:start` / `task deploy:start` applies every script.
 
 -- Main table: only the detailed design the user validated, with its final picture and flag.
 -- JSON shape: {"details": [...]} (see DetailedDesign in the backend).
