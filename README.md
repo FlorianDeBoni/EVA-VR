@@ -48,6 +48,20 @@ START ──router (by current step)──► gather_information ─┐
                                          END
 ```
 
+## Notes for later steps
+
+A remark often belongs to a later step ("we would love beanbags", said in step 1). The assistant
+then saves it with `update_notes` (available in every step), says it has noted it and will come
+back to it, and does not apply it. Each note has the step that will deal with it (2, 3 or 4).
+
+When that step starts, its first question is whether these notes still apply. Steps 3 and 4 ask
+**before** their first draft and picture; step 2 shows its reference images and asks about the
+notes before asking about the references. After the answer the assistant removes the notes and
+uses only what was confirmed. A step with no note runs as if notes did not exist.
+
+The notes are in the graph state (`deferred_notes`), stored in `session.deferred_notes`. Code:
+`backend/src/graph/tools/notes/`.
+
 ## Step 1: Information gathering
 
 **Assistant:** warm, curious and short. It only listens and asks; it does not suggest designs.
@@ -333,7 +347,7 @@ the assistant drafts it; the picture is `GET /concept/{session_id}/images/{lates
 
 | Table / column | Content |
 |----------------|---------|
-| `session` | one row per conversation: the step-1 fields and `is_validated`; `concept_image` (base64 of the validated concept) and `concept_design_validated` |
+| `session` | one row per conversation: the step-1 fields and `is_validated`; `concept_image` (base64 of the validated concept) and `concept_design_validated`; `deferred_notes` (JSON, the remarks kept for later steps) |
 | `concept_reference_images` | the 3 web images of the session (`position`, base64, title, source and page URLs) |
 | `concept_images` | every generated image of steps 2, 3 and 4 (`version` 1, 2, 3… counting across both, `step`, base64, the prompt that made it) |
 | `session.spatial_design` / `spatial_image` / `spatial_design_validated` | the validated spatial design (JSON), its picture (base64) and the flag |
