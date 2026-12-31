@@ -26,6 +26,8 @@ The details recorded so far (an empty list means nothing yet):
 
 {{status}}
 
+{{notes}}
+
 # Scope: minor details only
 
 The **layout is final**: the spaces, their positions, their relative sizes, the structure of the room and the point of view of the picture stay as they are. You only change and add details. Each detail has a category:
