@@ -3,8 +3,8 @@ version: "3"
 dotenv: ["backend/.env.backend"]
 
 # The tasks to run (`task --list`):
-#   deploy:start / deploy:restart / deploy:stop - a server: the backend in Docker behind Caddy
-#     (/eva-vr/api), with Langfuse and the database. No frontend; nothing is published on the host.
+#   deploy:start / deploy:restart / deploy:stop - a server: backend and frontend in Docker behind Caddy
+#     (/eva-vr), with Langfuse and the database. Nothing is published on the host.
 #   local:start / local:restart / local:stop    - your machine: the backend in Docker (port API_PORT),
 #     Langfuse and the database, and the frontend dev server (port FRONTEND_PORT).
 #   ingest:documents - fills the research corpus from backend/ingestion/documents.
@@ -20,7 +20,7 @@ includes:
 
 tasks:
   deploy:start:
-    desc: "DEPLOY mode - start Langfuse and the database, seed the prompts and model prices, then the backend in Docker behind Caddy (/eva-vr/api); needs the Caddy network"
+    desc: "DEPLOY mode - start Langfuse and the database, seed the prompts and model prices, then backend and frontend in Docker behind Caddy (/eva-vr); needs the Caddy network"
     cmds:
       - task: dev:langfuse:deploy
       - task: deploy:prepare
@@ -40,7 +40,7 @@ tasks:
       - task: deploy:stop
       - task: deploy:start
   deploy:stop:
-    desc: DEPLOY mode - stop the backend, Langfuse and the database (data kept)
+    desc: DEPLOY mode - stop the backend, the frontend, Langfuse and the database (data kept)
     cmds:
       - task: stop:deploy
   local:start:

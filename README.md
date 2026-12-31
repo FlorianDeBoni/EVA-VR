@@ -380,8 +380,8 @@ task local:start      # Langfuse, database, seed the prompts, backend, then the 
 | `task local:start` | **Local mode.** Starts everything in order: Langfuse, database (with its migrations), prompts and model prices, backend (Docker, auto-reload), frontend. The frontend stays in the foreground: Ctrl+C stops only the frontend. Open <http://localhost:5555>. |
 | `task local:stop` | Stops the frontend dev server, the backend, Langfuse and the database. Data is kept. |
 | `task local:restart` | `local:stop`, then `local:start`. Prompts are re-seeded: run it after editing a prompt file. |
-| `task deploy:start` | **Deploy mode** (a server with Caddy). Langfuse, database, prompts and model prices, then the backend in Docker on the `caddy` Docker network, with no port published, served at `/eva-vr/api/`. No frontend. Fails where that network does not exist. |
-| `task deploy:stop` | Stops the backend, Langfuse and the database. Data is kept. |
+| `task deploy:start` | **Deploy mode** (a server with Caddy). Langfuse, database, prompts and model prices, then backend and frontend in Docker on the `caddy` Docker network, with no port published: the app is served at `/eva-vr/`, the API at `/eva-vr/api/`. Fails where that network does not exist. |
+| `task deploy:stop` | Stops the backend, the frontend, Langfuse and the database. Data is kept. |
 | `task deploy:restart` | `deploy:stop`, then `deploy:start`. Prompts are re-seeded: run it after editing a prompt file. |
 | `task ingest:documents` | Fills the research corpus from `backend/ingestion/documents`, step by step: starts the database if needed, lists the PDFs, cuts them into pages, embeds the pages. Safe to re-run: only what is missing is done. |
 | `task test` | Backend and frontend tests with coverage, ending with a side-by-side coverage summary. |

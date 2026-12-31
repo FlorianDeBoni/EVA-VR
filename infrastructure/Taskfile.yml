@@ -9,7 +9,7 @@ vars:
   LANGFUSE_DEPLOY_COMPOSE: CADDY_NETWORK=${CADDY_NETWORK:-caddy} docker compose --env-file .env.infrastructure -f langfuse/docker-compose.yml -f langfuse/docker-compose.deploy.yml
   DATABASE_COMPOSE: docker compose --env-file .env.infrastructure -f database/docker-compose.yml
   BACKEND_COMPOSE: docker compose --env-file ../backend/.env.backend --env-file .env.infrastructure -f backend/docker-compose.yml
-  # Backend behind Caddy (/eva-vr/api). CADDY_NETWORK defaults to "caddy".
+  # Backend + frontend behind Caddy (/eva-vr). CADDY_NETWORK defaults to "caddy".
   DEPLOY_COMPOSE: CADDY_NETWORK=${CADDY_NETWORK:-caddy} docker compose --env-file ../backend/.env.backend -f docker-compose.deploy.yml
 
 tasks:
@@ -19,11 +19,11 @@ tasks:
     cmds:
       - "{{.BACKEND_COMPOSE}} up --build -d"
   dev:deploy:
-    desc: Build and start the backend (eva-vr-backend:3020) in Docker, on the Caddy network; removes a frontend container left by an older deploy
+    desc: Build and start the backend (eva-vr-backend:3020) and the frontend (eva-vr-frontend:80) in Docker, on the Caddy network
     cmds:
       - "{{.DEPLOY_COMPOSE}} up --build -d --remove-orphans"
   build:deploy:
-    desc: Build the backend image (no start). Lets the build overlap with Langfuse booting
+    desc: Build the backend and frontend images (no start). Lets the build overlap with Langfuse booting
     cmds:
       - "{{.DEPLOY_COMPOSE}} build"
 
@@ -115,7 +115,7 @@ tasks:
       # pkill exits 1 when nothing matched: that is fine.
       - pkill -f "{{.ROOT_DIR}}/frontend/node_modules/.bin/vite" || true
   stop:deploy:
-    desc: Stop the deployed backend, Langfuse and the database
+    desc: Stop the deployed backend, frontend, Langfuse and the database
     cmds:
       - "{{.DEPLOY_COMPOSE}} stop"
       - "{{.LANGFUSE_COMPOSE}} stop"

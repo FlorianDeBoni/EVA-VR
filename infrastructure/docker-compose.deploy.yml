@@ -1,5 +1,5 @@
-# Deployment behind Caddy (staging.hybridintelligence.eu/eva-vr): the backend only.
-# Caddy routes /eva-vr/api/* -> eva-vr-backend:3020. The frontend is not deployed from here.
+# Deployment behind Caddy (staging.hybridintelligence.eu/eva-vr).
+# Caddy routes /eva-vr/api/* -> eva-vr-backend:3020 and /eva-vr/* -> eva-vr-frontend:80.
 # Run from the repo root: docker compose -f infrastructure/docker-compose.deploy.yml up -d --build
 # Set CADDY_NETWORK to the Docker network Caddy is attached to.
 name: eva-vr
@@ -26,6 +26,19 @@ services:
     command: uvicorn backend.api.main:app --host 0.0.0.0 --port 3020 --root-path /eva-vr/api
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    logging: *default-logging
+    networks: [caddy]
+
+  frontend:
+    container_name: eva-vr-frontend
+    build:
+      context: ../frontend
+      args:
+        VITE_BASE_PATH: /eva-vr/
+        VITE_API_URL: /eva-vr/api
+        # The frontend sends the backend's own API_KEY (read from backend/.env.backend).
+        VITE_API_KEY: ${API_KEY:-}
     restart: unless-stopped
     logging: *default-logging
     networks: [caddy]
